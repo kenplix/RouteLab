@@ -182,7 +182,9 @@ details.
 - **Map clicks.** The first click selects Start and the second selects End. A click when both are set
   starts a new selection: it sets a new Start and clears End and the result. A click selects the nearest
   node of the active area. End equal to Start is rejected with a footer message. A mouse drag is never
-  a click.
+  a click. When the area changes, a point outside it is reset and a point inside keeps its role; with
+  only one point set, the next click fills the missing one (Start first). Footer notices last until the
+  next user action.
 - **Locking.**
   - During a route search: Open File, algorithm radios, Find Route, Clear, map pan/zoom, and map
     clicks are disabled.

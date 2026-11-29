@@ -1,6 +1,6 @@
 # RouteLab — Requirements Specification
 
-**Version:** 1.6  
+**Version:** 1.7  
 **Status:** Requirements approval prior to development  
 **Application type:** Local desktop application  
 **Implementation language:** Python 3
@@ -342,8 +342,8 @@ Buildings, street names, satellite imagery, or a basemap are not required to be 
 
 The user shall be able to:
 
-- pan the map using the mouse;
-- zoom in and out of the map;
+- pan the map using the mouse (drag) and the touchpad (horizontal two-finger swipe; Shift+wheel on a mouse);
+- zoom in and out of the map (vertical two-finger swipe or mouse wheel, and the `+` / `−` buttons);
 - return to the original extent of the loaded map;
 - see the current area used for searches and experiments.
 
@@ -359,7 +359,8 @@ Selection rules:
 
 - the first click selects the start point, the second click selects the end point;
 - a click when both points are already selected starts a new selection: it sets a new start point and clears the end point and the previous result;
-- selecting the start node as the end point is rejected with a message in the footer (the algorithms themselves return a zero-length route for identical start and end nodes);
+- if only one point is selected (for example, after the other one left the active area), a click selects the missing point, the start point first; the remaining point keeps its role and color;
+- selecting the same node for both points is rejected with a message in the footer (the algorithms themselves return a zero-length route for identical start and end nodes);
 - dragging the map is not treated as a click.
 
 ### 7.5. Relationship Between Requirements, UI Design, and PySide6
@@ -393,17 +394,17 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | State | Map | Find Route | Footer |
 |---|---|---|---|
 | RS-01 No map loaded | Empty area with a prompt to open an .osm file | Disabled | No map loaded; metrics — |
-| RS-02 Loading map | Loading indicator | Disabled | Loading map; metrics — |
+| RS-02 Loading map | Loading indicator over the previous map; on the first load, over an empty area without the open-file prompt | Disabled | Loading map; metrics — |
 | RS-03 Map ready | Roads and regular nodes | Disabled | Select start point |
 | RS-04 Start selected | Blue marker | Disabled | Select end point |
 | RS-05 Ready | Blue and orange markers | Enabled | Ready; metrics — |
 | RS-06 Searching | Fixed area, points | Disabled | Searching; name of the running algorithm |
 | RS-07 Route found | Red path, green visited nodes | Enabled | Algorithm, Route found, and all four metrics |
 | RS-08 No route found | Points and green visited nodes, without a red path | Enabled | Algorithm, No route found; length —, other actual metrics |
-| RS-09 Load error | Empty area or the previously successfully loaded map | Depending on the availability of valid points | Loading error message |
+| RS-09 Load error | Empty area or the previously successfully loaded map | Depending on the availability of valid points | Loading error message until the next user action |
 | RS-10 Algorithm changed / viewport changed | Remove the previous path and highlighting; retain points if they are within the active area | Depending on the availability of two points | Ready / Select points; metrics — |
 
-The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. When the area changes, the old result is invalidated; points outside it are reset. During execution, the search uses an immutable snapshot of the active subgraph; actions that modify input data (Open File, algorithm selection, Find Route, Clear, map panning, zooming, and point selection) are disabled until completion. While an experiment series is running, Open File and Find Route are disabled so that a parallel search does not distort the measurements; panning and zooming remain available because the series uses its own snapshot (FR-32). The footer shall not change height between states; metric labels remain in place and show `—` when no value is available. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
+The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. When the area changes, the old result is invalidated; points outside it are reset with a message in the footer, and a point that remains inside keeps its role. Footer messages about rejected or reset points and loading errors are shown until the next user action (point selection, Clear, panning or zooming, loading). During execution, the search uses an immutable snapshot of the active subgraph; actions that modify input data (Open File, algorithm selection, Find Route, Clear, map panning, zooming, and point selection) are disabled until completion. While an experiment series is running, Open File and Find Route are disabled so that a parallel search does not distort the measurements; panning and zooming remain available because the series uses its own snapshot (FR-32). The footer shall not change height between states; metric labels remain in place and show `—` when no value is available. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
 
 ### 7.7. Experiments States
 

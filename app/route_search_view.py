@@ -24,6 +24,7 @@ from app.state import AppState
 from app.widgets import SidebarSection, TabLayout
 from app.workers import start_task
 from core.map_processor import MapData, load_map
+from core.viewport import ActiveArea
 
 DEFAULT_MAP_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -65,13 +66,16 @@ class RouteSearchView(TabLayout):
             icon(QStyle.StandardPixmap.SP_MediaPlay), "Find Route", objectName="primaryButton"
         )
         self.clear_button = QPushButton(icon(QStyle.StandardPixmap.SP_BrowserReload), "Clear")
+        self.clear_button.clicked.connect(self._clear)
         actions.content.addWidget(self.find_button)
         actions.content.addWidget(self.clear_button)
 
         for section in (map_section, algorithm_section, points, actions):
             self.add_sidebar_widget(section)
 
-        self.empty_page = _empty_page(icon(QStyle.StandardPixmap.SP_DirIcon).pixmap(48, 48))
+        self.empty_page, self.empty_prompt = _empty_page(
+            icon(QStyle.StandardPixmap.SP_DirIcon).pixmap(48, 48)
+        )
         self.map_view = MapView()
         self.stack = QStackedWidget()
         self.stack.addWidget(self.empty_page)
@@ -85,6 +89,31 @@ class RouteSearchView(TabLayout):
         self.workspace_layout.setContentsMargins(8, 8, 8, 8)
         self.workspace_layout.addLayout(grid)
 
+        # The active area is always the visible map window (7.3).
+        self.map_view.viewport_changed.connect(state.set_view_bounds)
+        self.map_view.map_clicked.connect(self._map_clicked)
+        state.map_changed.connect(self._map_changed)
+        state.area_changed.connect(self._area_changed)
+
+        self._render()
+
+    def _map_changed(self, map_data: MapData | None) -> None:
+        self.model.reset_for_new_map()
+        self._render()
+
+    def _area_changed(self, area: ActiveArea | None) -> None:
+        self.model.set_area(area)
+        self._render()
+
+    def _map_clicked(self, x: float, y: float) -> None:
+        area = self.model.area
+        if area is None or area.node_count == 0:
+            return
+        self.model.click_node(area.graph.nearest_node(x, y))
+        self._render()
+
+    def _clear(self) -> None:
+        self.model.clear()
         self._render()
 
     def _choose_file(self) -> None:
@@ -124,15 +153,27 @@ class RouteSearchView(TabLayout):
         loading = model.state is RsState.LOADING
         self.stack.setCurrentWidget(self.map_view if model.file_name else self.empty_page)
         self.loading_overlay.setVisible(loading)
+        self.empty_prompt.setVisible(not loading)
         self.file_label.setText(model.file_name or "")
         self.file_label.setVisible(model.file_name is not None)
         self.open_button.setEnabled(model.open_enabled)
         self.find_button.setEnabled(model.find_enabled)
         self.clear_button.setEnabled(model.clear_enabled)
         self.map_view.set_navigation_enabled(not loading)
+        self._render_points()
         footer = model.footer
         self.footer.set_status(footer.status, footer.kind)
         self.footer.set_metrics(list(footer.metrics))
+
+    def _render_points(self) -> None:
+        graph = self.state.map_data.graph if self.state.map_data else None
+        xy = []
+        for node, hint in ((self.model.start, self.start_hint), (self.model.end, self.end_hint)):
+            selected = node is not None and graph is not None
+            hint.setText("(selected)" if selected else "(click on map)")
+            hint.setToolTip(f"OSM node {node}" if selected else "")
+            xy.append(graph.xy(node) if selected else None)
+        self.map_view.set_markers(*xy)
 
 
 def _point_row(dot_name: str, text: str) -> tuple[QHBoxLayout, QLabel]:
@@ -147,18 +188,20 @@ def _point_row(dot_name: str, text: str) -> tuple[QHBoxLayout, QLabel]:
     return row, hint
 
 
-def _empty_page(folder_pixmap) -> QFrame:
+def _empty_page(folder_pixmap) -> tuple[QFrame, QWidget]:
+    """The dashed frame and its open-file prompt, which is hidden under the first loading card."""
     page = QFrame(objectName="emptyState")
-    layout = QVBoxLayout(page)
-    layout.addStretch(1)
+    prompt = QWidget()
+    prompt_layout = QVBoxLayout(prompt)
     for widget in (
         QLabel(pixmap=folder_pixmap),
         QLabel("No map loaded", objectName="emptyTitle"),
         QLabel("Open an .osm file to get started", objectName="muted"),
     ):
-        layout.addWidget(widget, alignment=Qt.AlignmentFlag.AlignCenter)
-    layout.addStretch(1)
-    return page
+        prompt_layout.addWidget(widget, alignment=Qt.AlignmentFlag.AlignCenter)
+    layout = QVBoxLayout(page)
+    layout.addWidget(prompt, alignment=Qt.AlignmentFlag.AlignCenter)
+    return page, prompt
 
 
 def _loading_overlay() -> tuple[QFrame, QLabel]:

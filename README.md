@@ -32,6 +32,10 @@ demo map of the Stanford University area: [data/map.osm](data/map.osm). The file
 background; the fitted road network appears when it is ready. Opening another file replaces the map in
 both tabs. If a file cannot be loaded, an error is shown and the previously loaded map stays.
 
+Map navigation: drag to pan; scroll vertically (mouse wheel or two-finger swipe) to zoom; swipe
+horizontally with two fingers (or Shift+wheel) to pan left and right; `+`, `−`, and Fit Map buttons are
+in the top-right corner. Click a node to select the start point, then another node for the end point.
+
 ## Tests
 
 ```bash
