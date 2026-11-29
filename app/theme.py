@@ -3,7 +3,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 # Map colors (spec 7.2).
-ROAD = "#9aa0a6"
+ROAD = "#80868b"
 NODE_FILL = "#ffffff"
 NODE_BORDER = "#3c4043"
 VISITED = "#34a853"
@@ -112,6 +112,25 @@ QPushButton#primaryButton:hover {{
 QPushButton#primaryButton:disabled {{
     background: {ACCENT_DISABLED};
     border-color: {ACCENT_DISABLED};
+}}
+QFrame#mapTools {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 6px;
+}}
+QFrame#mapTools QToolButton {{
+    color: {TEXT};
+    border: none;
+    border-radius: 4px;
+    min-width: 26px;
+    min-height: 26px;
+    font-size: 16px;
+}}
+QFrame#mapTools QToolButton:hover {{
+    background: {FIELD};
+}}
+QFrame#mapTools QToolButton:disabled {{
+    color: {DISABLED_TEXT};
 }}
 QComboBox {{
     background: {SURFACE};
