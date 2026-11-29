@@ -1,12 +1,19 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from app.map_view import VIEWPORT_DEBOUNCE_MS, MapView, from_scene, to_scene
+from app.map_view import (
+    VIEWPORT_DEBOUNCE_MS,
+    WHEEL_PAN_PX,
+    ZOOM_STEP,
+    MapView,
+    from_scene,
+    to_scene,
+)
 from core.map_processor import load_map
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -184,3 +191,61 @@ def test_set_graph_none_clears_scene(view):
     assert view.node_layer.point_count == 0
     assert not any(b.isEnabled() for b in (view.zoom_in_button, view.zoom_out_button, view.fit_button))
     assert received == []
+
+
+def send_wheel(view, pixel, angle):
+    pos = QPointF(400, 300)
+    event = QWheelEvent(
+        pos,
+        view.viewport().mapToGlobal(pos),
+        QPoint(*pixel),
+        QPoint(*angle),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.ScrollUpdate,
+        False,
+    )
+    QApplication.sendEvent(view.viewport(), event)
+
+
+def meters_per_pixel(view):
+    return 1 / view.transform().m11()
+
+
+def test_vertical_scroll_zooms(view):
+    before = view.visible_bounds()
+    send_wheel(view, (0, 40), (0, 120))
+    assert view.visible_bounds().width == pytest.approx(before.width / ZOOM_STEP)
+
+
+@pytest.mark.parametrize(
+    ("pixel", "angle", "expected_px"),
+    [
+        ((-40, 2), (-120, 6), 40),  # trackpad swipe: exact pixels, slight vertical jitter ignored
+        ((25, 0), (75, 0), -25),
+        ((0, 0), (-120, 0), WHEEL_PAN_PX),  # mouse Shift+wheel: one notch
+    ],
+)
+def test_horizontal_scroll_pans_without_zooming(view, pixel, angle, expected_px):
+    wait_debounce()
+    received = []
+    view.viewport_changed.connect(received.append)
+    before = view.visible_bounds()
+    scale = view.transform().m11()
+
+    send_wheel(view, pixel, angle)
+
+    after = view.visible_bounds()
+    assert view.transform().m11() == scale
+    assert after.min_x - before.min_x == pytest.approx(expected_px * meters_per_pixel(view))
+    assert (after.min_y, after.max_y) == pytest.approx((before.min_y, before.max_y))
+    wait_debounce()
+    assert received == [after]
+
+
+def test_scrolling_is_ignored_when_navigation_is_disabled(view):
+    before = view.visible_bounds()
+    view.set_navigation_enabled(False)
+    send_wheel(view, (-40, 0), (-120, 0))
+    send_wheel(view, (0, 40), (0, 120))
+    assert view.visible_bounds() == before

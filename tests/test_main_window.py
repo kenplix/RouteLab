@@ -30,6 +30,7 @@ def load(window, wait_until, name):
     rs.load_file(FIXTURES / name)
     assert rs.model.state is RsState.LOADING
     assert rs.loading_overlay.isVisibleTo(rs)
+    assert not rs.empty_prompt.isVisibleTo(rs)
     assert not rs.open_button.isEnabled()
     wait_until(lambda: rs.model.state is not RsState.LOADING)
 
@@ -139,6 +140,7 @@ def test_failed_first_load_stays_on_empty_page(window, wait_until, warnings):
     rs = window.route_search
     assert window.state.map_data is None
     assert rs.stack.currentWidget() is rs.empty_page
+    assert rs.empty_prompt.isVisibleTo(rs)
     assert not rs.file_label.isVisibleTo(rs)
     assert window.experiments.file_label.text() == "—"
     assert "<osm>" in warnings[0]
@@ -152,3 +154,76 @@ def test_new_map_replaces_previous(window, wait_until, warnings):
     assert window.state.map_data.file_name == "parallel_ways.osm"
     assert window.experiments.file_label.text() == "parallel_ways.osm"
     assert window.route_search.map_view.graph.node_count == 4
+
+
+@pytest.fixture
+def loaded(window, wait_until, warnings):
+    window.show()
+    QTest.qWaitForWindowExposed(window)
+    load(window, wait_until, "grid.osm")
+    return window
+
+
+def click_node(window, node):
+    window.route_search.map_view.map_clicked.emit(*window.state.map_data.graph.xy(node))
+
+
+def test_selecting_points_shows_markers_and_enables_find(loaded):
+    rs = loaded.route_search
+    assert not rs.find_button.isEnabled() and not rs.clear_button.isEnabled()
+
+    click_node(loaded, 2)
+    assert rs.footer.status_label.text() == "Select end point"
+    assert rs.start_hint.text() == "(selected)" and rs.start_hint.toolTip() == "OSM node 2"
+    assert rs.end_hint.text() == "(click on map)"
+    assert rs.map_view.start_layer.point_count == 1 and rs.map_view.end_layer.point_count == 0
+    assert rs.clear_button.isEnabled() and not rs.find_button.isEnabled()
+
+    click_node(loaded, 9)
+    assert rs.footer.status_label.text() == "Ready to find route (Dijkstra)"
+    assert rs.map_view.end_layer.point_count == 1
+    assert rs.find_button.isEnabled()
+
+
+def test_zooming_a_point_out_of_view_resets_it(loaded, wait_until):
+    rs = loaded.route_search
+    graph = loaded.state.map_data.graph
+    click_node(loaded, 5)  # near the center of the grid
+    click_node(loaded, 10)  # dead end on the east edge
+
+    while rs.map_view.visible_bounds().max_x >= graph.xy(10)[0]:
+        rs.map_view.zoom_in()
+    wait_until(lambda: not loaded.state.active_area.contains_node(10))
+
+    assert loaded.state.active_area.node_count < graph.node_count
+    assert (rs.model.start, rs.model.end) == (5, None)
+    assert rs.footer.status_label.text() == "Selected points left the visible area. Select them again."
+    assert rs.map_view.end_layer.point_count == 0
+    assert not rs.find_button.isEnabled()
+
+
+def test_clear_keeps_map_and_zoom(loaded):
+    rs = loaded.route_search
+    rs.map_view.zoom_in()
+    transform = rs.map_view.transform()
+    click_node(loaded, 2)
+    click_node(loaded, 3)
+
+    rs.clear_button.click()
+
+    assert (rs.model.start, rs.model.end) == (None, None)
+    assert rs.map_view.start_layer.point_count == 0
+    assert rs.map_view.transform() == transform
+    assert loaded.state.map_data.file_name == "grid.osm"
+    assert rs.footer.status_label.text() == "Select start point"
+
+
+def test_loading_another_map_resets_points(loaded, wait_until):
+    click_node(loaded, 2)
+    click_node(loaded, 3)
+    load(loaded, wait_until, "parallel_ways.osm")
+
+    rs = loaded.route_search
+    assert (rs.model.start, rs.model.end) == (None, None)
+    assert rs.map_view.start_layer.point_count == 0
+    assert rs.model.area is loaded.state.active_area is not None

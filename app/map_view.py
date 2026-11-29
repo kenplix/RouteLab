@@ -17,6 +17,7 @@ from core.graph import Edge, Graph, Point
 from core.viewport import Bounds
 
 ZOOM_STEP = 1.2
+WHEEL_PAN_PX = 40
 MIN_SCALE_FACTOR = 4  # cannot zoom out past fit scale / 4
 MAX_SCALE = 20.0  # pixels per meter, i.e. 0.05 m per pixel
 FIT_MARGIN = 0.05
@@ -262,8 +263,17 @@ class MapView(QGraphicsView):
             self.viewport_changed.emit(bounds)
 
     def wheelEvent(self, event) -> None:
+        """Vertical scrolling zooms; horizontal scrolling (two-finger swipe, Shift+wheel) pans."""
         if self._can_navigate():
-            self._zoom(ZOOM_STEP ** (event.angleDelta().y() / 120), self.transformationAnchor())
+            delta = event.angleDelta()
+            if abs(delta.x()) > abs(delta.y()):
+                # Trackpads report exact pixels, so the map follows the fingers; wheels only report
+                # angles, so one notch (120) moves WHEEL_PAN_PX.
+                pixels = event.pixelDelta().x() or delta.x() / 120 * WHEEL_PAN_PX
+                bar = self.horizontalScrollBar()
+                bar.setValue(bar.value() - round(pixels))
+            else:
+                self._zoom(ZOOM_STEP ** (delta.y() / 120), self.transformationAnchor())
         event.accept()
 
     def keyPressEvent(self, event) -> None:
