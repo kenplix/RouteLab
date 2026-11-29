@@ -1,6 +1,6 @@
 # RouteLab — Requirements Specification
 
-**Version:** 1.5  
+**Version:** 1.6  
 **Status:** Requirements approval prior to development  
 **Application type:** Local desktop application  
 **Implementation language:** Python 3
@@ -28,7 +28,7 @@ The hypothesis is tested experimentally. It must not be assumed in advance that 
 | Area | Adopted decision |
 |:---|:---|
 | Geographic area | Not fixed; the user loads their own data |
-| Road network type | Automotive (`drive`) |
+| Road network type | Automotive (`drive`), matching the OSMnx `drive` network filter (Section 3.2.1) |
 | Data source | OpenStreetMap |
 | Input format | Local `.osm` files |
 | Number of maps | One active map in the application at any given time |
@@ -69,6 +69,20 @@ After a file is selected, the application shall automatically:
 
 All transformations are performed automatically. The user works directly with the original `.osm` file.
 
+#### 3.2.1. Drive Profile
+
+The `drive` profile mirrors the OSMnx `drive` network filter, applied with exact tag value matching. A way is included only if it has a `highway` tag and none of the following holds:
+
+- `highway` is one of: `abandoned`, `bridleway`, `bus_guideway`, `construction`, `corridor`, `cycleway`, `elevator`, `escalator`, `footway`, `no`, `path`, `pedestrian`, `planned`, `platform`, `proposed`, `raceway`, `razed`, `rest_area`, `service`, `services`, `steps`, `track`;
+- `area` is `yes`;
+- `access` is `private`;
+- `motor_vehicle` or `motorcar` is `no`;
+- `service` is one of: `alley`, `driveway`, `emergency_access`, `parking`, `parking_aisle`, `private`.
+
+Service roads (`highway=service`) are therefore excluded, as in OSMnx.
+
+**Implementation note:** OSMnx `graph_from_xml` reads every way in the file, including non-road features such as buildings. The drive filter must be applied before graph simplification. Node longitude and latitude must be stored before projection because projection replaces them with metric coordinates.
+
 ### 3.3. Reuse of the Loaded Map
 
 Only one map is active in the application at a time.
@@ -91,6 +105,8 @@ The geometry of each road segment shall be retained, rather than only the coordi
 
 This is necessary to correctly display the curves and shapes of roads. Geometry is used for rendering, while the edge weight is determined by the length of the road segment.
 
+The segment length is the length of its geometry (polyline) measured in the projected metric coordinate system used by the application. The first and last geometry points coincide with the coordinates of the segment's end nodes. Using the same coordinate system for edge weights and the A\* heuristic guarantees that the heuristic is admissible (Section 6.2).
+
 ### 3.6. Licensing and Data Provenance
 
 When using OpenStreetMap data, the terms of the ODbL license shall be complied with and the data source shall be credited.
@@ -99,7 +115,7 @@ The interface shall display the following attribution:
 
 `Map data © OpenStreetMap contributors`
 
-The project documentation shall describe the origin of the data and its terms of use.
+The project documentation (`docs/data-sources.md`) shall describe the origin of the data and its terms of use.
 
 ## 4. Graph Model and Algorithm Execution Area
 
@@ -109,7 +125,7 @@ The road network is represented as a weighted graph:
 
 - vertices correspond to road network nodes;
 - edges correspond to road segments;
-- the edge weight equals the road segment length in meters;
+- the edge weight equals the road segment length in meters (Section 3.5);
 - edges are treated as bidirectional.
 
 The graph shall support multiple road segments between the same pair of nodes if they exist in the source data.
@@ -204,7 +220,7 @@ If the user changes the visible map area, the active subgraph for new experiment
 Additional experiment requirements:
 
 - FR-30 — display the source file name and active subgraph size (number of nodes and edges), without a map or map navigation controls.
-- FR-31 — generate random pairs using a reproducible seed (42 by default); use the same list of pairs for both algorithms and all repetitions. Select distinct vertices from the same connected component to measure successful routes; report if there are insufficient eligible pairs. Do not repeat unordered pairs within a single series.
+- FR-31 — generate random pairs using a reproducible seed (42 by default); use the same list of pairs for both algorithms and all repetitions. Select distinct vertices from the same connected component to measure successful routes; report if there are insufficient eligible pairs. Do not repeat unordered pairs within a single series. Eligible vertices are the vertices of the largest connected component of the active subgraph (if several components have the same size, the one containing the smallest node id is used), so the number of eligible pairs is `n × (n − 1) / 2`. Pairs are drawn with `random.Random(seed)` from the vertices sorted by node id.
 - FR-32 — capture a snapshot of the subgraph, area boundaries, and settings at the start of execution. If the area changes after completion, mark previous results as belonging to the previous area; do not replace metadata or recalculate automatically. When another file is loaded, reset results according to Section 3.3.
 
 ### 5.4.1. Allowed Series Settings
@@ -228,10 +244,12 @@ The following shall be collected for each algorithm run:
 | Metric | Description |
 |:---|:---|
 | Route Length | Total length of the found route in meters |
-| Visited Nodes | Number of nodes visited by the algorithm |
-| Explored Edges | Number of explored edges |
+| Visited Nodes | Number of nodes extracted from the priority queue and finalized; outdated queue entries are not counted |
+| Explored Edges | Number of adjacent edges examined from finalized nodes |
 | Execution Time | Algorithm execution time |
 | Path | Sequence of nodes in the found route |
+
+Both algorithms stop as soon as the end node is finalized. Ties in the priority queue are broken deterministically (by insertion order) so that identical inputs produce identical paths and metrics (NFR-07).
 
 Use `time.perf_counter_ns()` to measure time.
 
@@ -244,9 +262,17 @@ The experiment module shall generate:
 1.  A comparison of Dijkstra and A\* execution times.
 2.  A comparison of the number of visited nodes.
 3.  A comparison of the lengths of the found routes.
-4.  If necessary, the relationship between execution time and the number of nodes in the active subgraph.
+4.  If necessary, the relationship between execution time and the number of nodes in the active subgraph. This chart is not part of the baseline implementation.
 
 Charts shall be generated only from actual results.
+
+### 5.7. CSV Export Format
+
+The CSV file starts with metadata lines in the form `# key: value`, followed by a header row and one row per algorithm run.
+
+Metadata includes: application name, map file name and SHA-256 checksum, coordinate reference system, active area boundaries (projected and longitude/latitude), number of nodes and edges in the active subgraph, Point Pairs, Repeats, Random Seed, planned and executed number of runs, start and finish timestamps, whether the active area was still current at export time, length comparison tolerance, and the data attribution `Map data © OpenStreetMap contributors (ODbL)`. Metadata is always taken from the snapshot captured at the start of the series (FR-32).
+
+Run columns: `repeat`, `pair_index`, `algorithm`, `start_node`, `end_node`, `found`, `route_length_m`, `visited_nodes`, `explored_edges`, `execution_time_ns`, `execution_time_ms`.
 
 ## 6. Algorithm Requirements
 
@@ -266,11 +292,11 @@ The algorithm shall:
 
 - operate on the same graph and weights as Dijkstra's algorithm;
 - use the function `f(n) = g(n) + h(n)`;
-- use a heuristic based on straight-line distance to the destination node;
+- use a heuristic based on straight-line (Euclidean) distance to the destination node in the same projected metric coordinate system as the edge weights;
 - preserve the optimality of the found route;
 - correctly handle the absence of a route.
 
-The heuristic shall be admissible: it shall not overestimate the actual remaining distance to the destination.
+The heuristic shall be admissible: it shall not overestimate the actual remaining distance to the destination. Because every edge weight is the polyline length in the same coordinate system (Section 3.5), a straight line is never longer than any path, so the heuristic is admissible and consistent by construction.
 
 ### 6.3. Common Requirements
 
@@ -329,6 +355,13 @@ Start and end points are selected by clicking on the nearest node in the active 
 
 Start and end points shall be visually distinguishable from regular nodes and from each other.
 
+Selection rules:
+
+- the first click selects the start point, the second click selects the end point;
+- a click when both points are already selected starts a new selection: it sets a new start point and clears the end point and the previous result;
+- selecting the start node as the end point is rejected with a message in the footer (the algorithms themselves return a zero-length route for identical start and end nodes);
+- dragging the map is not treated as a click.
+
 ### 7.5. Relationship Between Requirements, UI Design, and PySide6
 
 Visual references: `design/route-search-states.png` (six main states) and `design/experiments.png` (updated layout without a map or a repeated settings summary). The mockups are visual references; normative behavior is defined by this specification. The numbers in the mockups are illustrative.
@@ -370,11 +403,11 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | RS-09 Load error | Empty area or the previously successfully loaded map | Depending on the availability of valid points | Loading error message |
 | RS-10 Algorithm changed / viewport changed | Remove the previous path and highlighting; retain points if they are within the active area | Depending on the availability of two points | Ready / Select points; metrics — |
 
-The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. When the area changes, the old result is invalidated; points outside it are reset. During execution, the search uses an immutable snapshot of the active subgraph; actions that modify input data are disabled until completion. The footer shall not change height between states. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
+The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. When the area changes, the old result is invalidated; points outside it are reset. During execution, the search uses an immutable snapshot of the active subgraph; actions that modify input data (Open File, algorithm selection, Find Route, Clear, map panning, zooming, and point selection) are disabled until completion. While an experiment series is running, Open File and Find Route are disabled so that a parallel search does not distort the measurements; panning and zooming remain available because the series uses its own snapshot (FR-32). The footer shall not change height between states; metric labels remain in place and show `—` when no value is available. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
 
 ### 7.7. Experiments States
 
-The main area contains a per-pair table and comparison charts, without a map or a separate settings summary. The table displays the median time of each algorithm across repetitions; raw measurements, including explored edges, are available in CSV. Route length comparison accounts for numerical error; the length comparison chart is retained according to Section 5.6 (it may be a separate switchable chart). Mean and median times are available in the charts (for example, by switching the metric). Number of runs = pairs × repetitions × 2.
+The main area contains a per-pair table and comparison charts, without a map or a separate settings summary. The table displays the median time of each algorithm across repetitions; raw measurements, including explored edges, are available in CSV. Route length comparison accounts for numerical error: two lengths are considered equal if they match within a relative tolerance of `1e-9` or an absolute tolerance of `1e-6` m. The length comparison chart is retained according to Section 5.6 (it may be a separate switchable chart). Mean and median times are available in the charts (for example, by switching the metric). Number of runs = pairs × repetitions × 2.
 
 | ID | State | Behavior |
 |---|---|---|
@@ -447,11 +480,22 @@ NetworkX may be used as an internal dependency of OSMnx when reading and preproc
 routelab/
 ├── main.py
 ├── requirements.txt
+├── pyproject.toml              # pytest configuration only
+├── README.md
 │
 ├── app/
 │   ├── main_window.py
+│   ├── state.py                # shared map, active area, busy flags
+│   ├── theme.py
+│   ├── widgets.py              # shared layout, footer, attribution
+│   ├── workers.py              # QThread background tasks
 │   ├── map_view.py
-│   └── experiments_view.py
+│   ├── route_search_model.py   # Route Search state logic without Qt
+│   ├── route_search_view.py
+│   ├── experiments_model.py    # Experiments state logic without Qt
+│   ├── experiments_view.py
+│   ├── results_table.py
+│   └── charts_panel.py
 │
 ├── core/
 │   ├── graph.py
@@ -459,22 +503,28 @@ routelab/
 │   ├── map_processor.py
 │   ├── viewport.py
 │   └── algorithms/
+│       ├── common.py
 │       ├── dijkstra.py
 │       └── astar.py
 │
 ├── experiments/
+│   ├── pairs.py
 │   ├── runner.py
 │   ├── metrics.py
+│   ├── csv_export.py
 │   └── charts.py
 │
 ├── tests/
-│   ├── test_graph.py
-│   ├── test_osm_loader.py
-│   ├── test_map_processor.py
-│   ├── test_dijkstra.py
-│   └── test_astar.py
+│   ├── fixtures/               # small .osm files
+│   └── test_*.py
+│
+├── docs/
+│   ├── spec.md
+│   ├── data-sources.md
+│   └── plans/                  # step-by-step implementation plans
 │
 └── data/
+    ├── map.osm                 # demo map (OpenStreetMap, ODbL)
     └── cache/
 ```
 
@@ -554,6 +604,8 @@ The following are not implemented within the baseline version:
 | 7\. Algorithm comparison | Sequential runs on the same area and pair of points |
 | 8\. Experiment module | Run series, statistics, charts, and CSV |
 | 9\. Defense preparation | Demonstration scenario and research paper |
+
+The development stages are decomposed into sequential tasks, one merge request each, in [docs/plans/](plans/00-overview.md).
 
 ## 14. Demonstration Scenario
 
