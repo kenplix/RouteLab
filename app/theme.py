@@ -57,6 +57,19 @@ QFrame#workspace, QFrame#footer {{
     border: 1px solid {BORDER};
     border-radius: 8px;
 }}
+QFrame#emptyState {{
+    border: 2px dashed {BORDER};
+    border-radius: 8px;
+}}
+QFrame#overlayCard {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+}}
+QLabel#emptyTitle {{
+    font-size: 16px;
+    font-weight: 600;
+}}
 QLabel#sectionTitle, QLabel#workspaceTitle {{
     font-weight: 600;
 }}

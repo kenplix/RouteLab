@@ -6,6 +6,7 @@ from app.experiments_view import ExperimentsView
 from app.route_search_view import RouteSearchView
 from app.state import AppState
 from app.theme import apply_theme
+from app.workers import wait_for_tasks
 
 
 class MainWindow(QMainWindow):
@@ -23,6 +24,10 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.route_search, "Route Search")
         self.tabs.addTab(self.experiments, "Experiments")
         self.setCentralWidget(self.tabs)
+
+    def closeEvent(self, event) -> None:
+        wait_for_tasks()
+        super().closeEvent(event)
 
 
 def run() -> int:

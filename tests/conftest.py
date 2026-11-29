@@ -1,9 +1,11 @@
 import math
 import os
+import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from core.graph import Edge, Graph  # noqa: E402
@@ -12,6 +14,20 @@ from core.graph import Edge, Graph  # noqa: E402
 @pytest.fixture(scope="session")
 def qapp() -> QApplication:
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def wait_until(qapp):
+    """Processes Qt events until `predicate()` is true or the timeout expires."""
+
+    def wait(predicate, timeout_s: float = 10.0) -> None:
+        deadline = time.monotonic() + timeout_s
+        while not predicate():
+            if time.monotonic() > deadline:
+                pytest.fail("Timed out waiting for the condition")
+            QTest.qWait(10)
+
+    return wait
 
 
 def build_graph(nodes, edge_specs) -> Graph:
