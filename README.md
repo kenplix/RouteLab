@@ -27,8 +27,10 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Use **Open File** in the **Route Search** tab to load an `.osm` file. The repository includes a demo
-map of the Stanford University area: [data/map.osm](data/map.osm).
+In the **Route Search** tab, click **Open File…** and choose an `.osm` file. The repository includes a
+demo map of the Stanford University area: [data/map.osm](data/map.osm). The file is processed in the
+background; the fitted road network appears when it is ready. Opening another file replaces the map in
+both tabs. If a file cannot be loaded, an error is shown and the previously loaded map stays.
 
 ## Tests
 

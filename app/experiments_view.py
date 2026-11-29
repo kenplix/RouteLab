@@ -13,6 +13,9 @@ class ExperimentsView(TabLayout):
         map_section = SidebarSection("Map File")
         self.file_label = QLabel("—", objectName="fileName")
         map_section.content.addWidget(self.file_label)
+        state.map_changed.connect(
+            lambda map_data: self.file_label.setText(map_data.file_name if map_data else "—")
+        )
 
         area_section = SidebarSection("Active Area", "(Current Viewport)")
         self.nodes_value = QLabel("—")

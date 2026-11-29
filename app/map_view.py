@@ -289,28 +289,3 @@ class MapView(QGraphicsView):
         self.tools.adjustSize()
         self.tools.move(self.width() - self.tools.width() - 10, 10)
         self._schedule_viewport()
-
-
-if __name__ == "__main__":
-    import sys
-    from time import perf_counter
-
-    from PySide6.QtWidgets import QApplication
-
-    from app.theme import apply_theme
-    from core.map_processor import load_map
-
-    app = QApplication(sys.argv)
-    apply_theme(app)
-    started = perf_counter()
-    data = load_map(sys.argv[1])
-    loaded = perf_counter()
-    view = MapView()
-    view.resize(1000, 700)
-    view.show()
-    view.set_graph(data.graph)
-    print(
-        f"{data.file_name}: {data.graph.node_count} nodes, {data.graph.edge_count} edges; "
-        f"load {loaded - started:.2f} s, scene {perf_counter() - loaded:.3f} s"
-    )
-    sys.exit(app.exec())

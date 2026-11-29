@@ -1,13 +1,37 @@
+from pathlib import Path
+
 import pytest
-from PySide6.QtWidgets import QLabel
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel, QMessageBox
 
 from app.main_window import MainWindow
+from app.route_search_model import RsState
 from app.widgets import FOOTER_HEIGHT, SIDEBAR_WIDTH, Footer
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def window(qapp):
-    return MainWindow()
+    window = MainWindow()
+    yield window
+    window.close()
+
+
+@pytest.fixture
+def warnings(monkeypatch):
+    calls = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: calls.append(text))
+    return calls
+
+
+def load(window, wait_until, name):
+    rs = window.route_search
+    rs.load_file(FIXTURES / name)
+    assert rs.model.state is RsState.LOADING
+    assert rs.loading_overlay.isVisibleTo(rs)
+    assert not rs.open_button.isEnabled()
+    wait_until(lambda: rs.model.state is not RsState.LOADING)
 
 
 def views(window):
@@ -71,3 +95,60 @@ def test_footer_api(qapp):
     assert footer.progress_bar.isHidden() and footer.progress_label.isHidden()
     with pytest.raises(KeyError):
         footer.set_status("x", "unknown")
+
+
+def test_loading_a_map_updates_both_tabs(window, wait_until, warnings):
+    window.show()
+    QTest.qWaitForWindowExposed(window)
+    rs = window.route_search
+    assert rs.stack.currentWidget() is rs.empty_page
+
+    load(window, wait_until, "grid.osm")
+
+    assert warnings == []
+    assert rs.model.state is RsState.MAP_READY
+    assert rs.stack.currentWidget() is rs.map_view
+    assert not rs.loading_overlay.isVisibleTo(rs)
+    assert rs.file_label.text() == window.experiments.file_label.text() == "grid.osm"
+    assert rs.footer.status_label.text() == "Select start point"
+    assert window.state.map_data.file_name == "grid.osm"
+    assert rs.map_view.graph is window.state.map_data.graph
+    assert window.state.active_area.node_count == window.state.map_data.graph.node_count
+
+
+def test_failed_load_keeps_previous_map(window, wait_until, warnings):
+    window.show()
+    load(window, wait_until, "grid.osm")
+    map_data = window.state.map_data
+
+    load(window, wait_until, "corrupt.osm")
+
+    rs = window.route_search
+    assert len(warnings) == 1 and warnings[0]
+    assert window.state.map_data is map_data
+    assert rs.map_view.graph is map_data.graph
+    assert rs.stack.currentWidget() is rs.map_view
+    assert rs.file_label.text() == "grid.osm"
+    assert rs.footer.status_label.text().startswith("Failed to load map:")
+    assert rs.open_button.isEnabled()
+
+
+def test_failed_first_load_stays_on_empty_page(window, wait_until, warnings):
+    load(window, wait_until, "not_osm.osm")
+
+    rs = window.route_search
+    assert window.state.map_data is None
+    assert rs.stack.currentWidget() is rs.empty_page
+    assert not rs.file_label.isVisibleTo(rs)
+    assert window.experiments.file_label.text() == "—"
+    assert "<osm>" in warnings[0]
+
+
+def test_new_map_replaces_previous(window, wait_until, warnings):
+    window.show()
+    load(window, wait_until, "grid.osm")
+    load(window, wait_until, "parallel_ways.osm")
+
+    assert window.state.map_data.file_name == "parallel_ways.osm"
+    assert window.experiments.file_label.text() == "parallel_ways.osm"
+    assert window.route_search.map_view.graph.node_count == 4
