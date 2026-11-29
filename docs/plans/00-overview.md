@@ -101,9 +101,10 @@ routelab/
 │   ├── osm_loader.py
 │   ├── map_processor.py
 │   └── algorithms/
-│       ├── common.py
+│       ├── common.py           # Algorithm, SearchOutcome, SearchResult
 │       ├── dijkstra.py
-│       └── astar.py
+│       ├── astar.py
+│       └── search.py           # run_search: validation and timing
 ├── experiments/
 │   ├── pairs.py
 │   ├── runner.py
@@ -129,8 +130,9 @@ must change one, it updates all call sites in the same MR.
   `(other_node, edge)`; supports parallel edges.
 - `core.viewport.Bounds(min_x, min_y, max_x, max_y)`: projected meters.
 - `core.viewport.ActiveArea(graph, bounds, lonlat_bounds)`: frozen snapshot of the active subgraph.
-- `core.algorithms.common.Algorithm` (`DIJKSTRA = "Dijkstra"`, `ASTAR = "A*"`), `SearchResult`,
-  `run_search(graph, start, end, algorithm) -> SearchResult`.
+- `core.algorithms.Algorithm` (`DIJKSTRA = "Dijkstra"`, `ASTAR = "A*"`), `SearchResult`,
+  `run_search(graph, start, end, algorithm) -> SearchResult`. Types live in `common.py`,
+  `run_search` in `search.py`; all three are re-exported from `core.algorithms`.
 - `core.map_processor.MapData`: file path and name, SHA-256, CRS, full graph, full bounds,
   `to_lonlat(x, y)`; `load_map(path, on_stage=None) -> MapData`; `core.osm_loader.MapLoadError`.
 - `app.state.AppState(QObject)`: signals `map_changed`, `area_changed`, `busy_changed`.
