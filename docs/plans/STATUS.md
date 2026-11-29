@@ -6,8 +6,8 @@ Progress tracker for the tasks in [00-overview.md](00-overview.md).
 |----|------------------------------------------------------------------------------|---------------------------------------|-------------|----|-------|
 | 01 | [Project scaffold](01-project-scaffold.md)                                   | `chore/project-scaffold`              | Done        | [#1](https://github.com/kenplix/RouteLab/pull/1) |       |
 | 02 | [Graph model](02-graph-model.md)                                             | `feature/graph-model`                 | Done        | [#2](https://github.com/kenplix/RouteLab/pull/2) |       |
-| 03 | [Shortest-path algorithms](03-shortest-path-algorithms.md)                   | `feature/shortest-path-algorithms`    | Done        |    | `run_search` lives in `core/algorithms/search.py` (avoids a circular import with `common.py`) |
-| 04 | [OSM loading](04-osm-loading.md)                                             | `feature/osm-loading`                 | Not started |    |       |
+| 03 | [Shortest-path algorithms](03-shortest-path-algorithms.md)                   | `feature/shortest-path-algorithms`    | Done        | [#3](https://github.com/kenplix/RouteLab/pull/3) | `run_search` lives in `core/algorithms/search.py` (avoids a circular import with `common.py`) |
+| 04 | [OSM loading](04-osm-loading.md)                                             | `feature/osm-loading`                 | Done        |    | Edge geometry is oriented by the `from` attribute that `ox.convert.to_undirected` sets, not by the nearest endpoint |
 | 05 | [Main window shell](05-main-window-shell.md)                                 | `feature/main-window-shell`           | Not started |    |       |
 | 06 | [Map view](06-map-view.md)                                                   | `feature/map-view`                    | Not started |    |       |
 | 07 | [Map loading UI](07-map-loading-ui.md)                                       | `feature/map-loading-ui`              | Not started |    |       |
