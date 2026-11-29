@@ -505,7 +505,8 @@ routelab/
 │   └── algorithms/
 │       ├── common.py
 │       ├── dijkstra.py
-│       └── astar.py
+│       ├── astar.py
+│       └── search.py
 │
 ├── experiments/
 │   ├── pairs.py
