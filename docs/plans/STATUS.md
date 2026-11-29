@@ -4,7 +4,7 @@ Progress tracker for the tasks in [00-overview.md](00-overview.md).
 
 | #  | Task                                                                         | Branch                                | Status      | MR | Notes |
 |----|------------------------------------------------------------------------------|---------------------------------------|-------------|----|-------|
-| 01 | [Project scaffold](01-project-scaffold.md)                                   | `chore/project-scaffold`              | Not started |    |       |
+| 01 | [Project scaffold](01-project-scaffold.md)                                   | `chore/project-scaffold`              | Done        |    |       |
 | 02 | [Graph model](02-graph-model.md)                                             | `feature/graph-model`                 | Not started |    |       |
 | 03 | [Shortest-path algorithms](03-shortest-path-algorithms.md)                   | `feature/shortest-path-algorithms`    | Not started |    |       |
 | 04 | [OSM loading](04-osm-loading.md)                                             | `feature/osm-loading`                 | Not started |    |       |

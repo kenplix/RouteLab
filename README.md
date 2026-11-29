@@ -1,1 +1,51 @@
 # RouteLab
+
+RouteLab is a local desktop application for visualizing and comparing Dijkstra's and A\* shortest-path
+algorithms on real road networks loaded from OpenStreetMap files. It was built for a research project
+within the Junior Academy of Sciences of Ukraine (MAN).
+
+The full requirements are in [docs/spec.md](docs/spec.md).
+
+## Requirements
+
+- Python 3.12 or newer. The exact version is pinned in [mise.toml](mise.toml).
+- A desktop environment on macOS, Linux, or Windows.
+- No internet connection is needed once the dependencies are installed and you have an `.osm` file.
+
+## Setup
+
+```bash
+mise install                 # optional: installs the pinned Python version
+python -m venv .venv
+source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Run
+
+```bash
+python main.py
+```
+
+Use **Open File** in the **Route Search** tab to load an `.osm` file. The repository includes a demo
+map of the Stanford University area: [data/map.osm](data/map.osm).
+
+## Tests
+
+```bash
+pytest                       # all tests
+pytest -m "not slow"         # skip tests that load the full demo map
+```
+
+## Map data and license
+
+Map data © OpenStreetMap contributors, available under the
+[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+See <https://www.openstreetmap.org/copyright>.
+
+To use your own area, open <https://www.openstreetmap.org>, navigate to the area, click **Export**,
+and save the result as an `.osm` file.
+
+## License
+
+The RouteLab source code is licensed under the MIT License. See [LICENSE](LICENSE).

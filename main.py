@@ -1,2 +1,4 @@
-if __name__ == '__main__':
-    print("Hello World")
+from app.main_window import run
+
+if __name__ == "__main__":
+    raise SystemExit(run())
