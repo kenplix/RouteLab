@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="routelab-tests">
+  <!-- 3x3 drivable grid: 1 2 3 / 4 5 6 / 7 8 9 (south to north), plus a dead end 3-10 -->
+  <node id="1" lat="37.4300" lon="-122.1720"/>
+  <node id="2" lat="37.4300" lon="-122.1710"/>
+  <node id="3" lat="37.4300" lon="-122.1700"/>
+  <node id="4" lat="37.4310" lon="-122.1720"/>
+  <node id="5" lat="37.4310" lon="-122.1710"/>
+  <node id="6" lat="37.4310" lon="-122.1700"/>
+  <node id="7" lat="37.4320" lon="-122.1720"/>
+  <node id="8" lat="37.4320" lon="-122.1710"/>
+  <node id="9" lat="37.4320" lon="-122.1700"/>
+  <node id="10" lat="37.4300" lon="-122.1690"/>
+  <!-- endpoints of non-drivable ways -->
+  <node id="20" lat="37.4305" lon="-122.1705"/>
+  <node id="21" lat="37.4325" lon="-122.1695"/>
+  <node id="22" lat="37.4325" lon="-122.1725"/>
+  <node id="30" lat="37.4330" lon="-122.1716"/>
+  <node id="31" lat="37.4330" lon="-122.1714"/>
+  <node id="32" lat="37.4332" lon="-122.1714"/>
+  <node id="33" lat="37.4332" lon="-122.1716"/>
+
+  <way id="101">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="102">
+    <nd ref="4"/><nd ref="5"/><nd ref="6"/>
+    <tag k="highway" v="tertiary"/>
+  </way>
+  <way id="103">
+    <nd ref="7"/><nd ref="8"/><nd ref="9"/>
+    <tag k="highway" v="residential"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="104">
+    <nd ref="1"/><nd ref="4"/><nd ref="7"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="105">
+    <nd ref="2"/><nd ref="5"/><nd ref="8"/>
+    <tag k="highway" v="tertiary"/>
+  </way>
+  <way id="106">
+    <nd ref="3"/><nd ref="6"/><nd ref="9"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="107">
+    <nd ref="3"/><nd ref="10"/>
+    <tag k="highway" v="residential"/>
+  </way>
+
+  <way id="201">
+    <nd ref="5"/><nd ref="20"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="202">
+    <nd ref="9"/><nd ref="21"/>
+    <tag k="highway" v="service"/>
+  </way>
+  <way id="203">
+    <nd ref="7"/><nd ref="22"/>
+    <tag k="highway" v="residential"/>
+    <tag k="access" v="private"/>
+  </way>
+  <way id="204">
+    <nd ref="30"/><nd ref="31"/><nd ref="32"/><nd ref="33"/><nd ref="30"/>
+    <tag k="building" v="yes"/>
+  </way>
+</osm>

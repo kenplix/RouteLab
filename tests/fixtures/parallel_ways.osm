@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="routelab-tests">
+  <!-- 0 - 1 = 2 - 3: two different ways connect 1 and 2 (north and south detours) -->
+  <node id="0" lat="37.4300" lon="-122.1730"/>
+  <node id="1" lat="37.4300" lon="-122.1720"/>
+  <node id="2" lat="37.4300" lon="-122.1700"/>
+  <node id="3" lat="37.4300" lon="-122.1690"/>
+  <node id="11" lat="37.4305" lon="-122.1710"/>
+  <node id="12" lat="37.4290" lon="-122.1718"/>
+  <node id="13" lat="37.4290" lon="-122.1702"/>
+
+  <way id="301">
+    <nd ref="0"/><nd ref="1"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="302">
+    <nd ref="1"/><nd ref="11"/><nd ref="2"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="303">
+    <nd ref="1"/><nd ref="12"/><nd ref="13"/><nd ref="2"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="304">
+    <nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="residential"/>
+  </way>
+</osm>
