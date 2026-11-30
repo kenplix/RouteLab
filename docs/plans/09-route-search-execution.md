@@ -39,15 +39,27 @@ Comparing algorithms side by side or keeping a history (FR-18 explicitly forbids
 ### Model additions
 
 ```python
+class RsState(Enum):
+    ..., SEARCHING, ROUTE_FOUND, NO_ROUTE            # RS-06, RS-07, RS-08
+
 class RouteSearchModel:
-    algorithm: Algorithm                # default Algorithm.DIJKSTRA
-    result: SearchResult | None
-    searching: bool
+    algorithm: Algorithm                # read-only property, default Algorithm.DIJKSTRA
+    result: SearchResult | None         # read-only property
+    searching: bool                     # read-only property
+    busy: bool                          # loading or searching: radios, map navigation, Clear locked
     def set_algorithm(self, algorithm: Algorithm) -> None: ...   # clears result, never runs (AC-13)
+    def set_experiment_running(self, running: bool) -> None: ... # locks Open File and Find Route
     def start_search(self) -> tuple[ActiveArea, int, int, Algorithm]: ...   # snapshot for the worker
     def search_succeeded(self, result: SearchResult) -> None: ...
     def search_failed(self, message: str) -> None: ...
 ```
+
+- The experiment lock lives in the model (`set_experiment_running`), so `open_enabled` and
+  `find_enabled` cover every locking rule and are tested without Qt; the view only forwards
+  `AppState.busy_changed`.
+- `set_area`, `click_node` (inside the area), `clear`, and a real `set_algorithm` change clear the
+  result and the notice; `start_search` clears the previous result (RS-06 shows only the points).
+- A search error uses the notice mechanism from task 08 (`kind=error`, metrics `—`).
 
 - `start_search` is allowed only when `find_enabled`. It sets `searching` and returns the immutable
   snapshot (area, start, end, algorithm).
@@ -87,8 +99,12 @@ class RouteSearchModel:
 - On failure: footer error, unlock.
 - Any result invalidation in the model (`set_area`, `click_node`, `clear`, `set_algorithm`) calls
   `map_view.clear_search()` in the render step.
-- While `state.experiment_running` is true, Find Route is disabled so timings of the experiment series
-  are not disturbed (overview, "Locking"). Listen to `busy_changed`.
+- While `state.experiment_running` is true, Find Route and Open File are disabled so timings of the
+  experiment series are not disturbed (overview, "Locking"). `busy_changed` →
+  `model.set_experiment_running(state.experiment_running)` → re-render. Panning and zooming stay
+  available.
+- The result is drawn from `model.area.graph`: any area change clears the result, so the current area
+  is always the searched snapshot.
 - The footer height must not change between states (already guaranteed by `Footer`).
 
 ## Tests and verification
@@ -112,7 +128,11 @@ python main.py
   - simulate two `map_clicked` signals at node coordinates;
   - trigger Find Route and wait for completion with an event loop and timeout;
   - assert the footer shows "Route found";
-  - switch the radio to A* and assert the footer metrics reset to `—`.
+  - switch the radio to A* and assert the footer metrics reset to `—`;
+  - inputs are locked while searching; Dijkstra and A* give the same length; Clear removes the result;
+    a running experiment disables Find Route and Open File but not map navigation.
+- More model tests: stale results are ignored, search errors, re-running with another algorithm
+  replaces the result, the experiment lock.
 - Manual on `data/map.osm`:
   1. Dijkstra then A* on the same pair (the route is identical and A* usually visits fewer nodes);
   2. pick two points in disconnected parts (zoom so that the area splits) and check RS-08;
@@ -136,6 +156,7 @@ feat(ui): run route search and visualize results
 - footer shows the latest run: status, algorithm, length, visited nodes,
   explored edges and execution time
 - handle no-route results and search errors
+- disable Find Route and Open File while an experiment series runs
 ```
 
 ## MR title
@@ -156,7 +177,8 @@ route, visited nodes and metrics of the latest run are shown.
 - Visualization: green visited nodes, red route (uses exact parallel edges), markers on top
 - Footer: RS-06 Searching, RS-07 Route found (all metrics), RS-08 No route found (length `—`,
   actual visited and explored counts), search errors
-- Find Route disabled while an experiment series is running
+- Find Route and Open File disabled while an experiment series is running (lock rules live in the
+  pure `RouteSearchModel` and are unit-tested)
 
 ## How to test
 1. `pytest`
