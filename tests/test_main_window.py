@@ -72,7 +72,7 @@ def test_initial_controls(window):
     assert not ex.run_button.isEnabled() and not ex.export_button.isEnabled()
     assert ex.nodes_value.text() == ex.edges_value.text() == "—"
     for view in views(window):
-        assert view.footer.status_label.text() == "No map loaded"
+        assert view.footer.status_label.text().startswith("No map loaded")
 
 
 def test_footer_api(qapp):
@@ -227,3 +227,9 @@ def test_loading_another_map_resets_points(loaded, wait_until):
     assert (rs.model.start, rs.model.end) == (None, None)
     assert rs.map_view.start_layer.point_count == 0
     assert rs.model.area is loaded.state.active_area is not None
+
+
+def test_both_tabs_use_the_same_file_section_title(window):
+    for view in views(window):
+        titles = [label.text() for label in view.findChildren(QLabel) if label.objectName() == "sectionTitle"]
+        assert titles[0] == "Map File"

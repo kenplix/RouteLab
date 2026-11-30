@@ -2,6 +2,7 @@ import csv
 from pathlib import Path
 
 from experiments.metrics import LENGTH_ABS_TOL, LENGTH_REL_TOL
+from experiments.pairs import MIN_DISTANCE_RATIO
 from experiments.runner import ExperimentResult
 
 COLUMNS = (
@@ -38,6 +39,8 @@ def metadata(result: ExperimentResult, area_is_current: bool) -> list[tuple[str,
         ("bounds_lonlat", ", ".join(f"{v:.7f}" for v in lonlat) if lonlat else ""),
         ("active_nodes", str(snapshot.node_count)),
         ("active_edges", str(snapshot.edge_count)),
+        ("min_pair_distance_m", f"{snapshot.min_pair_distance_m:.3f}"),
+        ("min_pair_distance_rule", f"{MIN_DISTANCE_RATIO:g} × diagonal of the largest component extent"),
         ("point_pairs", str(config.point_pairs)),
         ("repeats", str(config.repeats)),
         ("random_seed", str(config.seed)),

@@ -25,6 +25,9 @@ Charts follow in task 12; reserve their space in the layout.
 - `app/results_table.py`: `QAbstractTableModel`.
 - `app/experiments_view.py`: full wiring.
 - Disabling Open File and Find Route in Route Search while a series runs.
+- Minimum pair distance (spec 1.9, FR-31): pairs must be at least `0.25 ×` the diagonal of the
+  candidates' extent apart, so results differ between large, medium, and small visible areas.
+- UI polish: a line under the tab bar and the same `Map File` section title in both tabs.
 
 ## Out of scope
 
@@ -37,11 +40,75 @@ Charts (task 12). Any map or minimap in this tab (FR-30, AC-24).
 | `app/experiments_model.py`       | create |
 | `app/results_table.py`           | create |
 | `app/experiments_view.py`        | modify |
-| `app/route_search_view.py`       | modify (respect `experiment_running`) |
+| `app/main_window.py`             | modify (stop a running series on close; tab widget without document mode) |
+| `app/route_search_view.py`       | modify (`Map File` section title) |
+| `app/theme.py`                   | modify (tab bar inset; the pane's top border is the line under the tabs) |
+| `experiments/pairs.py`           | modify (minimum pair distance) |
+| `experiments/runner.py`          | modify (`min_pair_distance_m` in the snapshot) |
+| `experiments/csv_export.py`      | modify (`min_pair_distance_m` and rule in the metadata) |
 | `tests/test_experiments_model.py`| create |
 | `tests/test_results_table.py`    | create |
 | `tests/test_experiments_view.py` | create (headless smoke) |
+| `tests/test_main_window.py`      | modify (new EX-01 footer text, shared section title) |
+| `tests/test_pairs.py`, `tests/test_runner.py`, `tests/test_csv_export.py`, `tests/test_metrics.py` | modify |
+| `docs/spec.md`                   | modify (version 1.9: FR-31, 5.7, 7.5 layout) |
+| `docs/plans/00-overview.md`      | modify ("Experiment pairs") |
 | `README.md`                      | modify: short "Running experiments" section |
+
+`app/route_search_view.py` needs no change: task 09 already disables Open File and Find Route through
+`RouteSearchModel.set_experiment_running`.
+
+### Decisions made during implementation
+
+- `stale` is derived, not stored: results are stale when the current area is missing or its bounds
+  differ from `result.snapshot.bounds`. This also covers an area change during a run, and returning to
+  exactly the snapshot area makes the results current again.
+- The footer type is `ExperimentsFooter(status, kind, progress)`, because the Experiments footer has a
+  progress percentage instead of metrics.
+- EX-03 status text is `Running experiment…`; the percentage is shown once, by the footer progress bar
+  and its `37%` label, not repeated in the status text.
+- `progress(completed, total)` returns whether the integer percentage changed, so the view repaints the
+  footer at most 101 times per series.
+- Selecting the value that is already set does not clear the results.
+- Results table: flat two-line headers (`Dijkstra\nVisited Nodes`, …) with light blue and purple header
+  tints instead of a custom two-row header; median times with 3 decimals, because times on small maps
+  are fractions of a millisecond.
+- A failed series is reported only in the footer (EX-05); export write errors use a `QMessageBox`.
+- Export adds `.csv` when the chosen name has no extension; the dialog starts in the last export
+  folder (home folder at first).
+
+### Minimum pair distance (spec 1.9, FR-31)
+
+Uniform pairs include many neighbours with routes of 2–5 visited nodes, which add noise and hide the
+effect of the area size. `experiments/pairs.py` now requires a straight-line distance of at least
+`MIN_DISTANCE_RATIO = 0.25` times the diagonal of the candidates' bounding box:
+
+- `min_pair_distance(graph)` returns the threshold in meters. The candidates' extent is used, not the
+  viewport, because a zoomed-out viewport is mostly empty and would leave almost no eligible pairs.
+- `available_pair_count(graph, limit=None)` counts eligible pairs row by row with NumPy and stops at
+  `limit`; `ExperimentsModel` passes the largest Point Pairs option (100), which keeps it fast on large
+  areas.
+- `generate_pairs` keeps `random.Random(seed)` rejection sampling and also skips close pairs; it stays
+  deterministic (AC-25).
+- `ExperimentSnapshot.min_pair_distance_m` and the CSV keys `min_pair_distance_m` and
+  `min_pair_distance_rule` record the threshold.
+
+Measured on `data/map.osm` (50 pairs, seed 42; areas scaled around the center):
+
+| Area   | Eligible pairs | Mean visited, Dijkstra / A* | A*/Dijkstra | Min Dijkstra visited |
+|--------|----------------|-----------------------------|-------------|----------------------|
+| Full   | 56%            | 178 / 83                    | 0.47        | 71 (was 5)           |
+| 60%    | 72%            | 114 / 61                    | 0.54        | 28 (was 4)           |
+| 35%    | 66%            | 18 / 11                     | 0.63        | 5 (was 4)            |
+
+A ratio of 0.5 left only 8–27% of the pairs (31 pairs on the small area), so 0.25 was chosen.
+
+### UI polish
+
+- The tab widget no longer uses document mode, so the pane's `border-top` from the style sheet draws
+  the line under the tab bar (as in the mockups); `QTabWidget::tab-bar { left: 12px; }` aligns the tabs
+  with the sidebar.
+- Both tabs title the file section `Map File` (spec UI-02 and UI-14 use this name).
 
 ## Implementation notes
 
@@ -97,7 +164,7 @@ Rules:
 | EX-02 ready                                 | `Ready to run experiment`                                                                         | info    | hidden   |
 | ready but fewer than 10 pairs               | `Not enough point pairs in the active area. Zoom out in Route Search to expand it.`              | warning | hidden   |
 | ready but the selected Point Pairs is too high | `Selected Point Pairs is not available for the current area. Choose a smaller value.`          | warning | hidden   |
-| EX-03 running                               | `Running experiment… 37%`                                                                         | busy    | 0–100    |
+| EX-03 running                               | `Running experiment…` (the progress bar label shows `37%`)                                       | busy    | 0–100    |
 | EX-04 completed                             | `Experiment Completed`                                                                            | success | hidden   |
 | EX-05 error                                 | `Experiment failed: <message>`                                                                    | error   | hidden   |
 | EX-06 stale                                 | `Results refer to the previous map area. Run the experiment again for the current area.`          | warning | hidden   |
@@ -177,6 +244,10 @@ python main.py
   - failure → ERROR with no result;
   - footer texts never contain the numeric setting values (AC-30).
 - `test_results_table.py`: row and column counts, formatting, `—` for missing lengths.
+- `test_pairs.py`: the threshold scales with the extent; close pairs are not eligible and generated
+  pairs respect the threshold; counting stops at the limit. `test_runner.py` and
+  `test_csv_export.py` check the threshold in the snapshot and the CSV metadata.
+- `test_main_window.py`: both tabs title the file section `Map File`.
 - `test_experiments_view.py` (headless):
   - combo boxes are not editable and hold exactly the allowed values with the right defaults (AC-28);
   - with a grid map loaded and an area set, Run with Point Pairs=10 and Repeats=1 completes (wait with
@@ -206,6 +277,10 @@ feat(ui): add Experiments tab with series runs, results table and CSV export
 - background series with percentage progress and locked inputs
 - per-pair results table with median times and visited nodes
 - CSV export; stale marking after area change; reset on settings change
+- stop a running series when the window closes
+- require a minimum pair distance of 0.25 × the area diagonal, recorded in the CSV
+- add the line under the tab bar and use the "Map File" title in both tabs
+- docs: spec 1.9 defines the minimum pair distance
 ```
 
 ## MR title
@@ -222,21 +297,33 @@ CSV export.
 
 ## Changes
 - `app/experiments_model.py`: pure state model for EX-01–EX-06, pair availability, settings
-  locking and reset, stale detection
+  locking and reset; stale results are derived from the current area and the snapshot bounds
 - `app/results_table.py`: per-pair table (start/end node, distance, visited nodes and median time per
-  algorithm)
-- `app/experiments_view.py`: read-only Map File and Active Area, three non-editable combo boxes,
-  Run Experiment with percentage progress in the footer, Export CSV
-- Route Search: Open File and Find Route are disabled while a series runs
+  algorithm) with tinted Dijkstra and A* headers and a tooltip for inconsistent lengths
+- `app/experiments_view.py`: read-only Map File and Active Area, three non-editable combo boxes with
+  unavailable Point Pairs disabled, Run Experiment with percentage progress in the footer, Export CSV
+- Route Search keeps Open File and Find Route disabled while a series runs (existing lock from task 09)
 - Clean shutdown of a running series on window close
+- Pair selection (spec 1.9, FR-31): the two nodes of a pair are at least 0.25 × the diagonal of the
+  reachable part of the visible area apart, so trivially close pairs are gone and results differ
+  between zoom levels; the threshold is in the series snapshot and the CSV metadata
+- UI: a line under the tab bar as in the mockups; both tabs title the file section "Map File"
 - README: running experiments
+
+The footer never shows the numeric settings or the total run count (FR-36). On `data/map.osm` the
+default series (500 runs) finishes in well under a second.
 
 ## How to test
 1. `pytest`
 2. `python main.py`, load `data/map.osm`, open Experiments, run with defaults, export CSV
-3. Pan the map → results are marked as stale; change a setting → results cleared
+3. Pan the map → results are marked as stale and the area sizes update; export → metadata keeps the
+   original area and says `area_is_current_at_export: no`
+4. Change a setting → results cleared, Export disabled
+5. Zoom in Route Search and rerun → shorter distances in the table; the CSV contains
+   `min_pair_distance_m` for the new area
+6. Both tabs show a line under the tab bar and the "Map File" section title
 
 ## Spec coverage
-3.3, FR-21–FR-27, FR-29–FR-37, 5.4.1, UI-10, UI-11, UI-13–UI-15, EX-01–EX-06, AC-14–AC-17,
-AC-22, AC-24, AC-26–AC-32
+3.3, FR-21–FR-27, FR-29–FR-37, 5.4.1, 5.7, 7.5 (layout), UI-02, UI-10, UI-11, UI-13–UI-15,
+EX-01–EX-06, AC-14–AC-17, AC-22, AC-24–AC-32
 ```

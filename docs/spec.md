@@ -1,6 +1,6 @@
 # RouteLab — Requirements Specification
 
-**Version:** 1.8  
+**Version:** 1.9  
 **Status:** Requirements approval prior to development  
 **Application type:** Local desktop application  
 **Implementation language:** Python 3
@@ -220,7 +220,7 @@ If the user changes the visible map area, the active subgraph for new experiment
 Additional experiment requirements:
 
 - FR-30 — display the source file name and active subgraph size (number of nodes and edges), without a map or map navigation controls.
-- FR-31 — generate random pairs using a reproducible seed (42 by default); use the same list of pairs for both algorithms and all repetitions. Select distinct vertices from the same connected component to measure successful routes; report if there are insufficient eligible pairs. Do not repeat unordered pairs within a single series. Eligible vertices are the vertices of the largest connected component of the active subgraph (if several components have the same size, the one containing the smallest node id is used), so the number of eligible pairs is `n × (n − 1) / 2`. Pairs are drawn with `random.Random(seed)` from the vertices sorted by node id.
+- FR-31 — generate random pairs using a reproducible seed (42 by default); use the same list of pairs for both algorithms and all repetitions. Select distinct vertices from the same connected component to measure successful routes; report if there are insufficient eligible pairs. Do not repeat unordered pairs within a single series. Eligible vertices are the vertices of the largest connected component of the active subgraph (if several components have the same size, the one containing the smallest node id is used). A pair of eligible vertices is eligible only if their straight-line distance is at least `0.25 ×` the diagonal of the bounding box of the eligible vertices. The threshold scales with the visible area, so pairs are never trivially close and series on large, medium, and small areas measure correspondingly long routes. Pairs are drawn with `random.Random(seed)` from the vertices sorted by node id; drawn pairs that are too close or repeated are skipped. The threshold in meters is part of the series snapshot and the CSV metadata.
 - FR-32 — capture a snapshot of the subgraph, area boundaries, and settings at the start of execution. If the area changes after completion, mark previous results as belonging to the previous area; do not replace metadata or recalculate automatically. When another file is loaded, reset results according to Section 3.3.
 
 ### 5.4.1. Allowed Series Settings
@@ -270,7 +270,7 @@ Charts shall be generated only from actual results.
 
 The CSV file starts with metadata lines in the form `# key: value`, followed by a header row and one row per algorithm run.
 
-Metadata includes: application name, map file name and SHA-256 checksum, coordinate reference system, active area boundaries (projected and longitude/latitude), number of nodes and edges in the active subgraph, Point Pairs, Repeats, Random Seed, planned and executed number of runs, start and finish timestamps, whether the active area was still current at export time, length comparison tolerance, and the data attribution `Map data © OpenStreetMap contributors (ODbL)`. Metadata is always taken from the snapshot captured at the start of the series (FR-32).
+Metadata includes: application name, map file name and SHA-256 checksum, coordinate reference system, active area boundaries (projected and longitude/latitude), number of nodes and edges in the active subgraph, the minimum pair distance and its rule (FR-31), Point Pairs, Repeats, Random Seed, planned and executed number of runs, start and finish timestamps, whether the active area was still current at export time, length comparison tolerance, and the data attribution `Map data © OpenStreetMap contributors (ODbL)`. Metadata is always taken from the snapshot captured at the start of the series (FR-32).
 
 Run columns: `repeat`, `pair_index`, `algorithm`, `start_node`, `end_node`, `found`, `route_length_m`, `visited_nodes`, `explored_edges`, `execution_time_ns`, `execution_time_ms`.
 
@@ -387,7 +387,7 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | UI-14 | Map File / Active Area (read-only) | `QFrame`, `QLabel`, `QVBoxLayout` | FR-21–22, FR-30, FR-32 |
 | UI-15 | Experiment footer: status and progress (without repeating settings) | `QFrame`, `QHBoxLayout`, `QLabel`, `QProgressBar` | FR-24–27, FR-32 |
 
-**Layout:** tab bar at the top, settings on the left, main workspace on the right, and a full-width Route Search footer at the bottom. Use Qt layouts rather than absolute coordinates. Light neutral theme, blue accent, thin borders, and moderate corner rounding through Qt Style Sheets. There is no map legend. OSM attribution remains visible. Experiments uses the same structure: settings and active area information on the left, table and charts on the right, and a full-width footer at the bottom. There is no map or thumbnail. Both tabs use identical sidebar dimensions, spacing, fonts, button styles, borders, and footer styles; the workspace adapts through layouts. The file name is read-only. OSM attribution is visible in both tabs.
+**Layout:** tab bar at the top, settings on the left, main workspace on the right, and a full-width Route Search footer at the bottom. Use Qt layouts rather than absolute coordinates. Light neutral theme, blue accent, thin borders, and moderate corner rounding through Qt Style Sheets. There is no map legend. OSM attribution remains visible. Experiments uses the same structure: settings and active area information on the left, table and charts on the right, and a full-width footer at the bottom. There is no map or thumbnail. Both tabs use identical sidebar dimensions, spacing, fonts, button styles, borders, and footer styles; the workspace adapts through layouts. The file name is read-only and its sidebar section is titled `Map File` in both tabs. A thin line under the tab bar separates the tabs from the content. OSM attribution is visible in both tabs.
 
 **Graph colors:** roads are gray, regular nodes are white with a dark outline, explored nodes are green, the route is red, the start point is blue, and the end point is orange. Endpoint markers are drawn over the route. The colors of Dijkstra and A* in experiment charts may differ (blue and purple).
 

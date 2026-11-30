@@ -47,6 +47,8 @@ def test_metadata(tmp_path, result, grid_map):
         list(result.snapshot.lonlat_bounds), abs=1e-7
     )
     assert (meta["active_nodes"], meta["active_edges"]) == ("9", "12")
+    assert float(meta["min_pair_distance_m"]) == pytest.approx(result.snapshot.min_pair_distance_m, abs=1e-3)
+    assert meta["min_pair_distance_rule"].startswith("0.25 × diagonal")
     assert (meta["point_pairs"], meta["repeats"], meta["random_seed"]) == ("10", "1", "42")
     assert (meta["planned_runs"], meta["executed_runs"]) == ("20", "20")
     assert meta["started_at"] == result.snapshot.started_at.isoformat(timespec="seconds")

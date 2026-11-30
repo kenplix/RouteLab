@@ -20,6 +20,7 @@ def make_result(records, pairs):
         lonlat_bounds=None,
         node_count=9,
         edge_count=12,
+        min_pair_distance_m=0.0,
         config=ExperimentConfig(point_pairs=10, repeats=5, seed=42),
         started_at=NOW,
     )

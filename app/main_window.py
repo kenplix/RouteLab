@@ -20,12 +20,13 @@ class MainWindow(QMainWindow):
         self.route_search = RouteSearchView(self.state)
         self.experiments = ExperimentsView(self.state)
 
-        self.tabs = QTabWidget(documentMode=True)
+        self.tabs = QTabWidget()
         self.tabs.addTab(self.route_search, "Route Search")
         self.tabs.addTab(self.experiments, "Experiments")
         self.setCentralWidget(self.tabs)
 
     def closeEvent(self, event) -> None:
+        self.experiments.stop()
         wait_for_tasks()
         super().closeEvent(event)
 

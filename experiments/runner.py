@@ -5,7 +5,7 @@ from datetime import datetime
 from core.algorithms import Algorithm, run_search
 from core.map_processor import MapData
 from core.viewport import ActiveArea, Bounds, LonLatBounds
-from experiments.pairs import generate_pairs
+from experiments.pairs import generate_pairs, min_pair_distance
 
 # Spec 5.4.1.
 POINT_PAIRS_OPTIONS = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
@@ -62,6 +62,7 @@ class ExperimentSnapshot:
     lonlat_bounds: LonLatBounds | None
     node_count: int
     edge_count: int
+    min_pair_distance_m: float
     config: ExperimentConfig
     started_at: datetime  # timezone-aware local time
 
@@ -101,6 +102,7 @@ def run_experiment(
         lonlat_bounds=area.lonlat_bounds,
         node_count=area.node_count,
         edge_count=area.edge_count,
+        min_pair_distance_m=min_pair_distance(area.graph),
         config=config,
         started_at=datetime.now().astimezone(),
     )
