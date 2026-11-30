@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from core.osm_loader import MapLoadError, read_osm_graph, validate_osm_file
+from core.osm_loader import MAX_FILE_SIZE, MapLoadError, read_osm_graph, validate_osm_file
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -58,6 +58,19 @@ def test_unreadable_file(tmp_path):
             validate_osm_file(path)
     finally:
         path.chmod(0o644)
+
+
+def test_file_over_the_size_limit_is_rejected(monkeypatch):
+    path = FIXTURES / "grid.osm"
+    monkeypatch.setattr("core.osm_loader.MAX_FILE_SIZE", path.stat().st_size - 1)
+    with pytest.raises(MapLoadError, match="exceeds the 0 GB limit"):
+        validate_osm_file(path)
+    monkeypatch.setattr("core.osm_loader.MAX_FILE_SIZE", path.stat().st_size)
+    validate_osm_file(path)  # exactly at the limit is accepted
+
+
+def test_size_limit_is_one_gigabyte():
+    assert MAX_FILE_SIZE == 1024**3
 
 
 def test_messages_for_each_invalid_case():

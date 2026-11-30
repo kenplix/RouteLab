@@ -15,7 +15,7 @@ with clear, user-facing errors for invalid input. No Qt here.
 - `core/osm_loader.py`: file validation, raw OSMnx read, `MapLoadError`.
 - `core/map_processor.py`: drive filter, simplification, projection, conversion to `core.graph.Graph`,
   `MapData`, `load_map`.
-- Small `.osm` fixtures and tests, plus one `slow` test on `data/map.osm`.
+- Small `.osm` fixtures and tests, plus one `slow` test on `maps/stanford-small.osm`.
 
 ## Out of scope
 
@@ -131,7 +131,7 @@ projection is meaningful:
 
 ```bash
 pytest -m "not slow"
-pytest -m slow     # loads data/map.osm, may take several seconds
+pytest -m slow     # loads maps/stanford-small.osm, may take several seconds
 ```
 
 - `test_osm_loader.py`: each invalid fixture and a missing path, a wrong extension (copy a fixture to
@@ -149,12 +149,12 @@ pytest -m slow     # loads data/map.osm, may take several seconds
   - `on_stage` receives the stages in order.
   - `to_lonlat` round-trips a node to approximately its original lon/lat (1e-6 degrees).
   - `run_search` with both algorithms on the loaded grid returns equal costs.
-- `@pytest.mark.slow` test on `data/map.osm`: loads successfully, has more than 100 nodes, and the
+- `@pytest.mark.slow` test on `maps/stanford-small.osm`: loads successfully, has more than 100 nodes, and the
   largest component holds the majority of nodes. Log the load time.
 
 ## Definition of done
 
-- `load_map("data/map.osm")` returns a `MapData` with a non-empty graph.
+- `load_map("maps/stanford-small.osm")` returns a `MapData` with a non-empty graph.
 - Invalid files never raise anything except `MapLoadError`.
 - Tests pass.
 
@@ -188,7 +188,7 @@ RouteLab's own projected, undirected drive graph.
   simplification, UTM projection, undirected conversion that keeps parallel edges, edge geometry
   and projected length, SHA-256, CRS, lon/lat transformer, stage callbacks
 - Fixtures: grid, parallel ways, no roads, corrupt, non-OSM XML, empty file
-- Tests, including a `slow` test on `data/map.osm`
+- Tests, including a `slow` test on `maps/stanford-small.osm`
 
 ## How to test
 - `pytest -m "not slow"`

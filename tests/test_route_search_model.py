@@ -2,10 +2,10 @@ import pytest
 
 from app.route_search_model import (
     EMPTY_METRICS,
-    END_EQUALS_START,
     METRIC_NAMES,
     NO_VALUE,
-    POINTS_LEFT_AREA,
+    POINTS_EQUAL,
+    PointRole,
     RouteSearchModel,
     RsState,
     format_count,
@@ -13,7 +13,6 @@ from app.route_search_model import (
     format_time,
 )
 from core.algorithms import Algorithm, run_search
-from core.viewport import Bounds, build_active_area
 
 
 def test_initial_state_is_no_map():
@@ -32,9 +31,9 @@ def test_successful_load():
     assert (model.footer.status, model.footer.kind) == ("Loading map…", "busy")
     assert not model.open_enabled
 
-    model.load_succeeded("map.osm")
+    model.load_succeeded("stanford-small.osm")
     assert model.state is RsState.MAP_READY
-    assert model.file_name == "map.osm"
+    assert model.file_name == "stanford-small.osm"
     assert (model.footer.status, model.footer.kind) == ("Select start point", "info")
     assert model.open_enabled
 
@@ -54,14 +53,14 @@ def test_error_without_previous_map_returns_to_no_map():
 def test_error_keeps_previous_map():
     model = RouteSearchModel()
     model.start_loading()
-    model.load_succeeded("map.osm")
+    model.load_succeeded("stanford-small.osm")
     model.start_loading()
-    assert model.file_name == "map.osm"
+    assert model.file_name == "stanford-small.osm"
 
     model.load_failed("The file is not well-formed XML.")
 
     assert model.state is RsState.MAP_READY
-    assert model.file_name == "map.osm"
+    assert model.file_name == "stanford-small.osm"
     assert model.footer.kind == "error"
 
     model.start_loading()
@@ -75,7 +74,7 @@ def test_footer_metrics_are_constant_placeholders_in_every_state():
         model.start_loading,
         lambda: model.load_failed("x"),
         model.start_loading,
-        lambda: model.load_succeeded("map.osm"),
+        lambda: model.load_succeeded("stanford-small.osm"),
     ]
     for step in steps:
         step()
@@ -94,18 +93,12 @@ def row_graph(make_graph):
     return make_graph({n: (n * 10.0, 0.0) for n in range(4)}, [(0, 1), (1, 2), (2, 3)])
 
 
-def area_between(graph, min_x, max_x):
-    return build_active_area(graph, Bounds(min_x, -1, max_x, 1))
-
-
 @pytest.fixture
 def ready(row_graph):
-    """A loaded map whose area covers the whole row."""
     model = RouteSearchModel()
     model.start_loading()
     model.load_succeeded("row.osm")
-    model.reset_for_new_map()
-    model.set_area(area_between(row_graph, 0, 30))
+    model.reset_for_new_map(row_graph)
     return model
 
 
@@ -127,76 +120,83 @@ def test_click_sequence(ready):
     assert status(ready) == ("Ready to find route (Dijkstra)", "info")
     assert ready.find_enabled
 
+    # With both points set, a click moves the end point only; the route is invalidated (7.4).
     ready.click_node(2)
-    assert (ready.start, ready.end) == (2, None)
-    assert not ready.find_enabled
+    assert (ready.start, ready.end) == (0, 2)
+    assert ready.find_enabled
 
 
 def test_end_equal_to_start_is_rejected(ready):
     ready.click_node(1)
     ready.click_node(1)
     assert (ready.start, ready.end) == (1, None)
-    assert status(ready) == (END_EQUALS_START, "warning")
+    assert status(ready) == (POINTS_EQUAL, "warning")
 
     ready.click_node(2)
     assert (ready.start, ready.end) == (1, 2)
     assert status(ready) == ("Ready to find route (Dijkstra)", "info")
 
 
-def test_click_outside_area_is_ignored(ready, row_graph):
-    ready.set_area(area_between(row_graph, 0, 15))
+def test_unknown_node_is_ignored(ready):
+    ready.click_node(99)
+    assert ready.start is None and ready.target is PointRole.START
+
+
+def test_target_follows_the_missing_point(ready):
+    assert ready.target is PointRole.START
+    ready.click_node(0)
+    assert ready.target is PointRole.END
     ready.click_node(3)
-    assert ready.start is None
+    assert ready.target is PointRole.END  # both set: the next click refines the end point
 
 
-def test_area_change_drops_only_points_outside(ready, row_graph):
+def test_refining_the_start_point_keeps_the_end_point(ready):
     ready.click_node(0)
     ready.click_node(3)
 
-    ready.set_area(area_between(row_graph, 0, 25))
-
-    assert (ready.start, ready.end) == (0, None)
-    assert status(ready) == (POINTS_LEFT_AREA, "warning")
-    assert not ready.find_enabled
-
-    # The notice lasts until the next action; navigation without drops clears it (RS-10).
-    ready.set_area(area_between(row_graph, 0, 25))
-    assert status(ready) == ("Select end point", "info")
-
-
-def test_area_change_drops_both_points(ready, row_graph):
-    ready.click_node(0)
+    ready.set_target(PointRole.START)
     ready.click_node(1)
-    ready.set_area(area_between(row_graph, 15, 30))
-    assert (ready.start, ready.end) == (None, None)
-    assert status(ready) == (POINTS_LEFT_AREA, "warning")
-    assert ready.state is RsState.MAP_READY
-
-
-def test_dropped_start_keeps_end_and_next_click_fills_start(ready, row_graph):
-    ready.click_node(0)
-    ready.click_node(3)
-    ready.set_area(area_between(row_graph, 5, 30))
-    assert (ready.start, ready.end) == (None, 3)
-    assert ready.state is RsState.MAP_READY
-
-    ready.click_node(3)
-    assert status(ready) == (END_EQUALS_START, "warning")
-    ready.click_node(2)
+    assert (ready.start, ready.end) == (1, 3)
+    ready.click_node(2)  # stays on the start point until another one is chosen
     assert (ready.start, ready.end) == (2, 3)
-    assert ready.find_enabled
+
+    ready.click_node(3)
+    assert status(ready) == (POINTS_EQUAL, "warning")
+    assert (ready.start, ready.end) == (2, 3)
 
 
-def test_area_change_keeping_points_keeps_ready(ready, row_graph):
-    ready.click_node(1)
-    ready.click_node(2)
-    ready.set_area(area_between(row_graph, 5, 25))
-    assert (ready.start, ready.end) == (1, 2)
-    assert ready.find_enabled
+def test_end_chosen_first_then_start_is_next(ready):
+    ready.set_target(PointRole.END)
+    ready.click_node(3)
+    assert (ready.start, ready.end) == (None, 3)
+    assert ready.target is PointRole.START and ready.state is RsState.MAP_READY
+    ready.click_node(0)
+    assert (ready.start, ready.end) == (0, 3) and ready.find_enabled
 
 
-def test_clear_keeps_area_and_map(ready):
-    area = ready.area
+def test_clicking_the_same_node_again_changes_nothing(selected):
+    selected.search_succeeded(search(selected))
+    selected.click_node(3)
+    assert selected.result is not None
+
+
+def test_moving_a_point_invalidates_the_result(selected):
+    selected.search_succeeded(search(selected))
+    selected.set_target(PointRole.START)
+    selected.click_node(1)
+    assert selected.result is None and (selected.start, selected.end) == (1, 3)
+
+
+def test_navigation_dismisses_a_notice_but_keeps_points_and_result(selected):
+    selected.search_succeeded(search(selected))
+    selected.click_node(0)  # start is 0 already; end is the target, so this is the other point
+    assert status(selected) == (POINTS_EQUAL, "warning")
+    assert selected.dismiss_notice()
+    assert not selected.dismiss_notice()
+    assert (selected.start, selected.end, selected.result is not None) == (0, 3, True)
+
+
+def test_clear_keeps_the_map(ready, row_graph):
     ready.click_node(0)
     ready.click_node(1)
     assert ready.clear_enabled
@@ -204,7 +204,8 @@ def test_clear_keeps_area_and_map(ready):
     ready.clear()
 
     assert (ready.start, ready.end) == (None, None)
-    assert ready.area is area
+    assert ready.target is PointRole.START
+    assert ready.graph is row_graph
     assert ready.file_name == "row.osm"
     assert ready.state is RsState.MAP_READY
     assert not ready.clear_enabled
@@ -213,7 +214,7 @@ def test_clear_keeps_area_and_map(ready):
 def test_reset_for_new_map_forgets_everything(ready):
     ready.click_node(0)
     ready.reset_for_new_map()
-    assert (ready.start, ready.end, ready.area) == (None, None, None)
+    assert (ready.start, ready.end, ready.graph) == (None, None, None)
     ready.click_node(1)
     assert ready.start is None
 
@@ -234,8 +235,8 @@ def test_footer_metrics_stay_placeholders_during_selection(ready):
 
 
 def search(model):
-    area, start, end, algorithm = model.start_search()
-    return run_search(area.graph, start, end, algorithm)
+    graph, start, end, algorithm = model.start_search()
+    return run_search(graph, start, end, algorithm)
 
 
 @pytest.fixture
@@ -268,9 +269,9 @@ def test_start_search_requires_two_points(ready):
 
 
 def test_searching_state_locks_inputs(selected):
-    area, start, end, algorithm = selected.start_search()
+    graph, start, end, algorithm = selected.start_search()
 
-    assert (area, start, end, algorithm) == (selected.area, 0, 3, Algorithm.DIJKSTRA)
+    assert (graph, start, end, algorithm) == (selected.graph, 0, 3, Algorithm.DIJKSTRA)
     assert selected.state is RsState.SEARCHING
     assert selected.busy
     assert not (selected.find_enabled or selected.clear_enabled or selected.open_enabled)
@@ -300,7 +301,7 @@ def test_no_route_found_shows_actual_counts(make_graph):
     model = RouteSearchModel()
     model.start_loading()
     model.load_succeeded("split.osm")
-    model.set_area(area_between(graph, 0, 20))
+    model.reset_for_new_map(graph)
     model.click_node(0)
     model.click_node(2)
 
@@ -338,12 +339,13 @@ def test_rerun_with_other_algorithm_replaces_result(selected):
     assert dict(selected.footer.metrics)["Algorithm"] == "A*"
 
 
-def test_area_change_clears_result_and_keeps_points(selected, row_graph):
-    selected.search_succeeded(search(selected))
-    selected.set_area(area_between(row_graph, 0, 30))
-    assert selected.result is None
+def test_searching_blocks_point_changes(selected):
+    selected.start_search()
+    selected.click_node(1)
+    selected.set_target(PointRole.START)
     assert (selected.start, selected.end) == (0, 3)
-    assert selected.state is RsState.READY
+    assert selected.target is PointRole.END
+    assert not selected.points_editable
 
 
 def test_click_and_clear_clear_result(selected):

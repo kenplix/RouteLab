@@ -114,8 +114,8 @@ routelab/
 ├── tests/
 │   ├── conftest.py
 │   └── fixtures/*.osm
-└── data/
-    ├── map.osm                 # committed demo map (OpenStreetMap, ODbL)
+└── maps/
+    ├── stanford-small.osm       # committed demo map (OpenStreetMap, ODbL)
     └── cache/                  # git-ignored, reserved
 ```
 

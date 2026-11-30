@@ -28,14 +28,19 @@ python main.py
 ```
 
 In the **Route Search** tab, click **Open File…** and choose an `.osm` file. The repository includes a
-demo map of the Stanford University area: [data/map.osm](data/map.osm). The file is processed in the
+demo map of the Stanford University area: [maps/stanford-small.osm](maps/stanford-small.osm). The file is processed in the
 background; the fitted road network appears when it is ready. Opening another file replaces the map in
-both tabs. If a file cannot be loaded, an error is shown and the previously loaded map stays.
+both tabs. If a file cannot be loaded (including files larger than 1 GB), an error is shown and the
+previously loaded map stays. The window opens at 1100 × 720 px, which is also its minimum size.
 
-Map navigation: drag to pan; scroll vertically (mouse wheel or two-finger swipe) to zoom; swipe
-horizontally with two fingers (or Shift+wheel) to pan left and right; `+`, `−`, and Fit Map buttons are
-in the top-right corner. Click a node to select the start point, then another node for the end point.
-Choose **Dijkstra** or **A\*** and click **Find Route**.
+Map navigation: drag to pan; on a touchpad, swipe with two fingers to pan (up and down, left and
+right, or diagonally) and pinch or spread two fingers to zoom out or in; with a mouse, scroll the wheel
+to zoom and Shift+wheel to pan left and right (`Ctrl`+scroll zooms as well); `+`, `−`, and Fit Map buttons are
+in the top-right corner. Click a node to select the start point, then another node for the end point;
+the points can be anywhere on the map, and navigating never resets them or the found route, so you can
+zoom in on the route and the explored nodes. To refine a point, click its **Start Point** or **End Point**
+row in the sidebar and then click the map. Choose **Dijkstra** or **A\*** and click **Find Route**; the
+search always uses the whole map.
 
 ## Running experiments
 
@@ -44,10 +49,17 @@ change the area. Choose **Point Pairs**, **Repeats**, and **Random Seed**, then 
 **Run Experiment**. Both algorithms run on the same random pairs of connected nodes; the footer shows
 the progress. The two nodes of a pair are at least a quarter of the area's diagonal apart (straight
 line), so a larger visible area produces longer routes and the results differ between zoom levels. The table lists each pair with the visited nodes and the median time of each algorithm.
-**Export CSV** saves every individual run together with the map, area, and settings metadata.
+Under it, charts compare the algorithms: execution time (switchable between median and mean), average
+visited nodes, and route length, shown as a summary that can be switched to a per-pair chart.
+When a series completes, the footer shows its total time. **Export CSV** saves every individual run together with the map, area, and settings metadata.
 
 Point Pairs values that the current area cannot provide are disabled. If the area changes after a run,
 the results are marked as belonging to the previous area; changing a setting clears them.
+
+## Author
+
+Oleksandr Tolstoi. The author is also named in the sidebar of both tabs, under the OpenStreetMap
+attribution.
 
 ## Tests
 

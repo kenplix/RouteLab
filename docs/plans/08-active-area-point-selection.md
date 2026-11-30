@@ -157,7 +157,7 @@ Map view tests (`test_map_view.py`, synthetic `QWheelEvent`s):
   fires once;
 - scrolling is ignored while navigation is disabled.
 
-Manual on `data/map.osm`:
+Manual on `maps/stanford-small.osm`:
 
 1. The first load shows only the loading card, without the "No map loaded" text behind it.
 2. Swipe horizontally with two fingers: the map moves left and right without zooming; a vertical
@@ -222,7 +222,7 @@ Find Route becomes enabled with two valid points (AC-20) but is not wired yet; t
 
 ## How to test
 1. `pytest`
-2. `python main.py` → Open File → `data/map.osm`: only the loading card is visible during the first load
+2. `python main.py` → Open File → `maps/stanford-small.osm`: only the loading card is visible during the first load
 3. Swipe horizontally with two fingers → the map pans left and right; swipe vertically → it zooms
 4. Click two nodes → blue and orange markers, footer "Ready to find route (Dijkstra)"
 5. Zoom or swipe until one marker leaves the view → it is reset with a notice, the other point stays

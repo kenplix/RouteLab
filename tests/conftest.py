@@ -57,3 +57,39 @@ def make_graph():
 @pytest.fixture
 def make_grid():
     return build_grid
+
+
+@pytest.fixture
+def make_summary():
+    """Synthetic summary: Dijkstra median/mean 12.6/14 ms, A* 6.1/7 ms; `differing` pairs have different lengths."""
+    from core.algorithms import Algorithm
+    from experiments.metrics import (
+        AlgorithmSummary,
+        ExperimentSummary,
+        PairAlgorithmStats,
+        PairSummary,
+    )
+
+    D, A = Algorithm.DIJKSTRA, Algorithm.ASTAR
+
+    def build(pairs: int = 5, differing: tuple[int, ...] = ()) -> ExperimentSummary:
+        def stats(visited, length):
+            return PairAlgorithmStats(visited, visited * 2, 1.0, 1.5, length)
+
+        pair_summaries = tuple(
+            PairSummary(
+                i,
+                1,
+                2,
+                {D: stats(600, 1000.0 * i), A: stats(300, 1000.0 * i + (5.0 if i in differing else 0))},
+                i not in differing,
+            )
+            for i in range(1, pairs + 1)
+        )
+        by_algorithm = {
+            D: AlgorithmSummary(D, pairs * 5, 14.0, 12.6, 602.0, 600.0, 1204.0, pairs * 5),
+            A: AlgorithmSummary(A, pairs * 5, 7.0, 6.1, 270.0, 270.0, 540.0, pairs * 5),
+        }
+        return ExperimentSummary(pair_summaries, by_algorithm, not differing, tuple(differing))
+
+    return build

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -19,15 +19,14 @@ from PySide6.QtWidgets import (
 )
 
 from app.map_view import MapView
-from app.route_search_model import RouteSearchModel, RsState
+from app.route_search_model import PointRole, RouteSearchModel, RsState
 from app.state import AppState
 from app.widgets import SidebarSection, TabLayout
 from app.workers import start_task
 from core.algorithms import Algorithm, SearchResult, run_search
 from core.map_processor import MapData, load_map
-from core.viewport import ActiveArea
 
-DEFAULT_MAP_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_MAP_DIR = Path(__file__).resolve().parent.parent / "maps"
 
 
 class RouteSearchView(TabLayout):
@@ -58,10 +57,13 @@ class RouteSearchView(TabLayout):
         algorithm_section.content.addLayout(radios)
 
         points = SidebarSection()
-        start_row, self.start_hint = _point_row("startDot", "Start Point")
-        end_row, self.end_hint = _point_row("endDot", "End Point")
-        points.content.addLayout(start_row)
-        points.content.addLayout(end_row)
+        self.start_row = PointRow("startDot", "Start Point")
+        self.end_row = PointRow("endDot", "End Point")
+        self.start_hint, self.end_hint = self.start_row.hint, self.end_row.hint
+        self.start_row.clicked.connect(lambda: self._set_target(PointRole.START))
+        self.end_row.clicked.connect(lambda: self._set_target(PointRole.END))
+        points.content.addWidget(self.start_row)
+        points.content.addWidget(self.end_row)
 
         actions = SidebarSection()
         self.find_button = QPushButton(
@@ -92,7 +94,8 @@ class RouteSearchView(TabLayout):
         self.workspace_layout.setContentsMargins(8, 8, 8, 8)
         self.workspace_layout.addLayout(grid)
 
-        # The active area is always the visible map window (7.3).
+        # The visible map window is the study area of Experiments only (7.3); Route Search searches
+        # the whole map, so navigation never touches points or results.
         self.map_view.viewport_changed.connect(state.set_view_bounds)
         self.map_view.map_clicked.connect(self._map_clicked)
         state.map_changed.connect(self._map_changed)
@@ -110,11 +113,11 @@ class RouteSearchView(TabLayout):
         self._render()
 
     def _find_route(self) -> None:
-        area, start, end, algorithm = self.model.start_search()
+        graph, start, end, algorithm = self.model.start_search()
         self.state.set_search_running(True)
         self._render()
         start_task(
-            lambda report: run_search(area.graph, start, end, algorithm),
+            lambda report: run_search(graph, start, end, algorithm),
             self._search_succeeded,
             self._search_failed,
         )
@@ -130,18 +133,22 @@ class RouteSearchView(TabLayout):
         self._render()
 
     def _map_changed(self, map_data: MapData | None) -> None:
-        self.model.reset_for_new_map()
+        self.model.reset_for_new_map(map_data.graph if map_data else None)
         self._render()
 
-    def _area_changed(self, area: ActiveArea | None) -> None:
-        self.model.set_area(area)
-        self._render()
+    def _area_changed(self, area: object) -> None:
+        if self.model.dismiss_notice():
+            self._render()
 
     def _map_clicked(self, x: float, y: float) -> None:
-        area = self.model.area
-        if area is None or area.node_count == 0:
+        graph = self.model.graph
+        if graph is None or (node := graph.nearest_node(x, y)) is None:
             return
-        self.model.click_node(area.graph.nearest_node(x, y))
+        self.model.click_node(node)
+        self._render()
+
+    def _set_target(self, role: PointRole) -> None:
+        self.model.set_target(role)
         self._render()
 
     def _clear(self) -> None:
@@ -193,7 +200,10 @@ class RouteSearchView(TabLayout):
         self.clear_button.setEnabled(model.clear_enabled)
         for radio in (self.dijkstra_radio, self.astar_radio):
             radio.setEnabled(not model.busy)
-        self.map_view.set_navigation_enabled(not model.busy)
+        # Searching changes nothing the map shows, so the user may keep exploring; only a load locks it.
+        self.map_view.set_navigation_enabled(not loading)
+        for row, role in ((self.start_row, PointRole.START), (self.end_row, PointRole.END)):
+            row.set_active(model.points_editable and model.target is role)
         self._render_points()
         self._render_result()
         footer = model.footer
@@ -215,24 +225,41 @@ class RouteSearchView(TabLayout):
         if result is None:
             self.map_view.clear_search()
             return
-        # The result is cleared on any area change, so the current area is the searched snapshot.
-        graph = self.model.area.graph
+        graph = self.model.graph
         self.map_view.show_search(
             [graph.xy(node) for node in result.visited],
             [graph.edge(edge_id) for edge_id in result.path_edges],
         )
 
 
-def _point_row(dot_name: str, text: str) -> tuple[QHBoxLayout, QLabel]:
-    dot = QLabel(objectName=dot_name)
-    dot.setFixedSize(10, 10)
-    hint = QLabel("(click on map)", objectName="muted")
-    row = QHBoxLayout()
-    row.addWidget(dot)
-    row.addWidget(QLabel(text))
-    row.addStretch(1)
-    row.addWidget(hint)
-    return row, hint
+class PointRow(QFrame):
+    """Start or End row; clicking it chooses the point that the next map click sets (7.4)."""
+
+    clicked = Signal()
+
+    def __init__(self, dot_name: str, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent, objectName="pointRow")
+        self.setProperty("active", False)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(f"Click, then click the map to set the {text.lower()}")
+        dot = QLabel(objectName=dot_name)
+        dot.setFixedSize(10, 10)
+        self.hint = QLabel("(click on map)", objectName="muted")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(6, 3, 6, 3)
+        layout.addWidget(dot)
+        layout.addWidget(QLabel(text))
+        layout.addStretch(1)
+        layout.addWidget(self.hint)
+
+    def set_active(self, active: bool) -> None:
+        self.setProperty("active", active)
+        self.style().polish(self)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
 
 
 def _empty_page(folder_pixmap) -> tuple[QFrame, QWidget]:

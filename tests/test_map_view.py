@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtGui import QMouseEvent, QNativeGestureEvent, QPointingDevice, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -193,7 +193,7 @@ def test_set_graph_none_clears_scene(view):
     assert received == []
 
 
-def send_wheel(view, pixel, angle):
+def send_wheel(view, pixel, angle, modifiers=Qt.KeyboardModifier.NoModifier):
     pos = QPointF(400, 300)
     event = QWheelEvent(
         pos,
@@ -201,9 +201,24 @@ def send_wheel(view, pixel, angle):
         QPoint(*pixel),
         QPoint(*angle),
         Qt.MouseButton.NoButton,
-        Qt.KeyboardModifier.NoModifier,
+        modifiers,
         Qt.ScrollPhase.ScrollUpdate,
         False,
+    )
+    QApplication.sendEvent(view.viewport(), event)
+
+
+def send_pinch(view, value):
+    pos = QPointF(400, 300)
+    event = QNativeGestureEvent(
+        Qt.NativeGestureType.ZoomNativeGesture,
+        QPointingDevice.primaryPointingDevice(),
+        2,
+        pos,
+        pos,
+        view.viewport().mapToGlobal(pos),
+        value,
+        QPointF(),
     )
     QApplication.sendEvent(view.viewport(), event)
 
@@ -212,21 +227,39 @@ def meters_per_pixel(view):
     return 1 / view.transform().m11()
 
 
-def test_vertical_scroll_zooms(view):
+def test_mouse_wheel_zooms(view):
     before = view.visible_bounds()
-    send_wheel(view, (0, 40), (0, 120))
+    send_wheel(view, (0, 0), (0, 120))
     assert view.visible_bounds().width == pytest.approx(before.width / ZOOM_STEP)
+
+
+def test_pinch_zooms(view):
+    before = view.visible_bounds()
+    send_pinch(view, 0.2)
+    assert view.visible_bounds().width == pytest.approx(before.width / 1.2)
+    send_pinch(view, -0.2)
+    assert view.visible_bounds().width == pytest.approx(before.width / 1.2 / 0.8)
+
+
+def test_ctrl_scroll_zooms_instead_of_panning(view):
+    before = view.visible_bounds()
+    send_wheel(view, (0, 40), (0, 120), Qt.KeyboardModifier.ControlModifier)
+    after = view.visible_bounds()
+    assert after.width == pytest.approx(before.width / ZOOM_STEP)
 
 
 @pytest.mark.parametrize(
     ("pixel", "angle", "expected_px"),
     [
-        ((-40, 2), (-120, 6), 40),  # trackpad swipe: exact pixels, slight vertical jitter ignored
-        ((25, 0), (75, 0), -25),
-        ((0, 0), (-120, 0), WHEEL_PAN_PX),  # mouse Shift+wheel: one notch
+        ((-40, 0), (-120, 0), (40, 0)),  # touchpad swipe left: the map follows the fingers
+        ((25, 0), (75, 0), (-25, 0)),
+        ((0, -30), (0, -90), (0, 30)),  # vertical swipe pans vertically instead of zooming
+        ((0, 20), (0, 60), (0, -20)),
+        ((-15, 10), (-45, 30), (15, -10)),  # a diagonal swipe pans both ways
+        ((0, 0), (-120, 0), (WHEEL_PAN_PX, 0)),  # mouse Shift+wheel: one notch
     ],
 )
-def test_horizontal_scroll_pans_without_zooming(view, pixel, angle, expected_px):
+def test_scroll_pans_without_zooming(view, pixel, angle, expected_px):
     wait_debounce()
     received = []
     view.viewport_changed.connect(received.append)
@@ -236,9 +269,11 @@ def test_horizontal_scroll_pans_without_zooming(view, pixel, angle, expected_px)
     send_wheel(view, pixel, angle)
 
     after = view.visible_bounds()
+    mpp = meters_per_pixel(view)
     assert view.transform().m11() == scale
-    assert after.min_x - before.min_x == pytest.approx(expected_px * meters_per_pixel(view))
-    assert (after.min_y, after.max_y) == pytest.approx((before.min_y, before.max_y))
+    assert after.min_x - before.min_x == pytest.approx(expected_px[0] * mpp)
+    # Scene y points down while bounds use north-up y.
+    assert after.min_y - before.min_y == pytest.approx(-expected_px[1] * mpp)
     wait_debounce()
     assert received == [after]
 
@@ -248,4 +283,6 @@ def test_scrolling_is_ignored_when_navigation_is_disabled(view):
     view.set_navigation_enabled(False)
     send_wheel(view, (-40, 0), (-120, 0))
     send_wheel(view, (0, 40), (0, 120))
+    send_wheel(view, (0, 0), (0, 120), Qt.KeyboardModifier.ControlModifier)
+    send_pinch(view, 0.2)
     assert view.visible_bounds() == before

@@ -41,7 +41,7 @@ The hypothesis is tested experimentally. It must not be assumed in advance that 
 | BFS | Completely excluded |
 | Travel direction | All loaded road segments are treated as bidirectional |
 | Experiment module | Separate tab |
-| Shared map | `Route Search` and `Experiments` use the same loaded map and current viewport state |
+| Shared map | `Route Search` and `Experiments` use the same loaded map; the current viewport defines the study area of `Experiments` only |
 | Operating mode | Local, with no mandatory internet connection after obtaining the file |
 
 ## 3. Loading and Preparing Map Data
@@ -49,6 +49,8 @@ The hypothesis is tested experimentally. It must not be assumed in advance that 
 ### 3.1. Input Data
 
 The user shall be able to select a local file with the `.osm` extension containing OpenStreetMap data in XML format.
+
+The file size shall not exceed 1 GB (1024³ bytes). A larger file is rejected during validation, before any data is read, with a message that states the limit; the previously loaded map, if any, stays.
 
 The application shall not require preprocessed JSON files or a fixed set of maps. The user selects a map file of the desired size and geographic area.
 
@@ -115,6 +117,8 @@ The interface shall display the following attribution:
 
 `Map data © OpenStreetMap contributors`
 
+Below it, in the same sidebar block, the interface shall name the author of the application: `Author: Oleksandr Tolstoi`. Both lines are visible in both tabs and use the same small muted style.
+
 The project documentation (`docs/data-sources.md`) shall describe the origin of the data and its terms of use.
 
 ## 4. Graph Model and Algorithm Execution Area
@@ -130,21 +134,23 @@ The road network is represented as a weighted graph:
 
 The graph shall support multiple road segments between the same pair of nodes if they exist in the source data.
 
-### 4.2. The Graph Area Is Determined by the Current Map Viewport
+### 4.2. The Search Space: the Whole Map in Route Search, the Current Viewport in Experiments
 
-Searches and experiments do not necessarily use the entire loaded road network, but rather the portion corresponding to the currently visible map area.
+`Route Search` searches the entire loaded road network. Start and end points may lie anywhere on the map, however far apart, and panning or zooming never changes the points, the route, or the explored nodes: the map is there to be studied.
 
-Thus, the user controls the size of the study area by panning and zooming the map:
+`Experiments` use not the entire network but the portion corresponding to the currently visible map area (the Current Viewport). The viewport is only a tool for choosing that study area; Route Search does not use it.
 
-- when zooming in, the visible area becomes smaller, and the algorithms operate on the corresponding local portion of the graph;
+Thus, the user controls the size of the experiment study area by panning and zooming the map:
+
+- when zooming in, the visible area becomes smaller, and the experiments operate on the corresponding local portion of the graph;
 - when zooming out, the visible area becomes larger, and more nodes and edges are included in the study area;
-- panning the map changes the geographic area used for searches and experiments.
+- panning the map changes the geographic area used for experiments.
 
 This behavior makes it possible to load a single `.osm` file and then study areas of different sizes without preparing several separate datasets.
 
-### 4.3. Rules for Constructing the Active Subgraph
+### 4.3. Rules for Constructing the Active Subgraph (Experiments)
 
-For reproducibility, a uniform rule for constructing the subgraph from the current map viewport must be defined.
+For reproducibility, a uniform rule for constructing the experiment subgraph from the current map viewport must be defined.
 
 Baseline rule:
 
@@ -152,15 +158,13 @@ Baseline rule:
 2.  Select graph nodes whose coordinates lie within these boundaries.
 3.  Construct a subgraph from the selected nodes and road edges connecting those nodes.
 4.  Exclude edges with one endpoint outside the selected area.
-5.  Use the same subgraph for route searches and experiments as long as the map viewport remains unchanged.
+5.  Use the same subgraph for all experiments as long as the map viewport remains unchanged.
 
-Start and end points shall be selected only from nodes in the active subgraph.
+Start and end points of Route Search are not limited to the active subgraph: they are selected among all nodes of the loaded network, and a point that lies outside the visible area stays selected (Section 7.4).
 
-If the selected points fall outside the active area after changing the zoom level or map position, the application shall reset them or explicitly inform the user that the points must be selected again.
+If the loaded network (or the experiment subgraph) is split into disconnected components, the application shall correctly handle the absence of a path between the selected points.
 
-If the constructed subgraph is split into disconnected components, the application shall correctly handle the absence of a path between the selected points.
-
-**Implementation note:** if necessary, the rule for including boundary edges may be refined to avoid visually clipped roads. In any case, the subgraph construction rule shall be the same for Route Search and Experiments.
+**Implementation note:** if necessary, the rule for including boundary edges may be refined to avoid visually clipped roads.
 
 ## 5. Functional Requirements
 
@@ -169,7 +173,7 @@ If the constructed subgraph is split into disconnected components, the applicati
 | ID | Requirement | Description |
 |:---|:---|:---|
 | FR-01 | Map file selection | The user shall be able to select a local `.osm` file |
-| FR-02 | File validation | The application shall verify the accessibility and validity of the input file |
+| FR-02 | File validation | The application shall verify the accessibility, validity, and size (at most 1 GB) of the input file |
 | FR-03 | Data preparation | The application shall automatically convert source data into an internal graph |
 | FR-04 | Map display | The application shall display the roads and nodes of the loaded road network |
 | FR-05 | Map replacement | The user shall be able to load another `.osm` file in place of the current one |
@@ -182,20 +186,20 @@ If the constructed subgraph is split into disconnected components, the applicati
 | FR-07 | Map panning | The user shall be able to pan the visible map area using the mouse |
 | FR-08 | Map zooming | The user shall be able to zoom in and out of the map |
 | FR-09 | Automatic fitting | After loading a map, the application shall select an initial zoom level and position that fit the road network within the display area |
-| FR-10 | Study area update | After panning or zooming the map, the application shall update the active graph area |
+| FR-10 | Study area update | After panning or zooming the map, the application shall update the active graph area used by Experiments; the points, route, and explored nodes of Route Search are not affected |
 
 ### 5.3. Route Search Tab
 
 | ID | Requirement | Description |
 |:---|:---|:---|
-| FR-11 | Start point selection | The user shall be able to select a node by clicking on the map |
-| FR-12 | End point selection | The user shall be able to select the end node by clicking on the map |
+| FR-11 | Start point selection | The user shall be able to select a node anywhere on the loaded map by clicking on it |
+| FR-12 | End point selection | The user shall be able to select the end node anywhere on the loaded map by clicking on it; a placed start or end point can be replaced without resetting the other one (Section 7.4) |
 | FR-13 | Algorithm selection | Two mutually exclusive radio buttons: Dijkstra (default) and A*. |
-| FR-14 | Route search | The application shall perform the search on the active subgraph determined by the current map area |
+| FR-14 | Route search | The application shall perform the search on the entire loaded road network, independently of the visible map area |
 | FR-15 | Route display | The found route shall be highlighted on the map |
 | FR-16 | Explored node display | Nodes explored by the algorithm shall be visually distinguishable from other nodes |
 | FR-17 | Result display | The footer displays only the last completed run of the selected algorithm: name, status, length, visited nodes, explored edges, and time. |
-| FR-18 | Manual comparison | The user selects another algorithm and clicks Find Route again for the same pair of points and area. The previous result is replaced; Route Search has no side-by-side comparison or history. |
+| FR-18 | Manual comparison | The user selects another algorithm and clicks Find Route again for the same pair of points. The previous result is replaced; Route Search has no side-by-side comparison or history. |
 | FR-19 | Clear | The user shall be able to reset points, search visualization, and results |
 | FR-20 | Error handling | The application shall report the absence of a route, invalid point selection, and other errors |
 
@@ -323,6 +327,10 @@ The application shall have two tabs:
 
 The loaded map is shared application state and is used by both tabs.
 
+The application is named `RouteLab`: this is the window title and, on macOS, the application name in the menu bar instead of the interpreter name (for example `python3.15`). The Dock label on macOS comes from the executable and changes only when the application is packaged as a bundle.
+
+The initial and the minimum size of the main window are the same, 1100 × 720 px. It is the smallest size at which both tabs show everything in full: all table columns with two-line headers, the three comparison charts, the sidebar, and all footer metrics. Larger windows give the extra space to the workspace (the map, the table node-id columns, and the charts).
+
 ### 7.2. Map Display
 
 The map is displayed only in the Route Search tab as a simplified vector representation of the road network.
@@ -344,26 +352,30 @@ Buildings, street names, satellite imagery, or a basemap are not required to be 
 
 The user shall be able to:
 
-- pan the map using the mouse (drag) and the touchpad (horizontal two-finger swipe; Shift+wheel on a mouse);
-- zoom in and out of the map (vertical two-finger swipe or mouse wheel, and the `+` / `−` buttons);
+- pan the map using the mouse (drag) and the touchpad (two-finger swipe in any direction: up/down pans vertically, left/right horizontally, diagonally in both; the map follows the fingers; Shift+wheel pans horizontally on a mouse);
+- zoom in and out of the map (pinch with two fingers on a touchpad, `Ctrl`+scroll, the mouse wheel, and the `+` / `−` buttons);
 - return to the original extent of the loaded map;
-- see the current area used for searches and experiments.
+- see the current area used for experiments (on the Experiments tab).
 
-Zooming and panning shall change only the visible area and the corresponding active subgraph, not the original loaded graph.
+Zooming and panning shall change only the visible area and the corresponding experiment subgraph, not the original loaded graph. They never reset the start and end points, the found route, or the explored nodes of Route Search, so the user can freely examine the result, zoom in on any node of the route, or move to a distant part of the map to place the second point. Navigation stays available while a search is running. A footer notice (for example, a rejected point or a load error) ends with the first panning or zooming.
 
 ### 7.4. Point Selection
 
-Start and end points are selected by clicking on the nearest node in the active subgraph.
+Start and end points are selected by clicking on the nearest node of the whole loaded road network, wherever it is on the map and whatever the current zoom level.
 
 Start and end points shall be visually distinguishable from regular nodes and from each other.
 
+The `Start Point` and `End Point` rows in the sidebar choose which point the next click sets. The chosen row is highlighted. This makes it possible to place points precisely on a large map: zoom out, place the first point, move to the other end of the map, place the second one, and refine either of them at any zoom level.
+
 Selection rules:
 
-- the first click selects the start point, the second click selects the end point;
-- a click when both points are already selected starts a new selection: it sets a new start point and clears the end point and the previous result;
-- if only one point is selected (for example, after the other one left the active area), a click selects the missing point, the start point first; the remaining point keeps its role and color;
+- initially the start point is chosen; after a point is set, the other point becomes the chosen one if it is still missing, otherwise the chosen row stays the same (so repeated clicks refine the same point);
+- a click sets the chosen point, keeps the other point, and clears the previous route and explored nodes; a click on the node that is already selected changes nothing;
+- clicking the `Start Point` or `End Point` row chooses that point; with a click on the map after that, the point is replaced and the other one keeps its role and color;
+- Clear removes both points and the result and chooses the start point;
 - selecting the same node for both points is rejected with a message in the footer (the algorithms themselves return a zero-length route for identical start and end nodes);
-- dragging the map is not treated as a click.
+- dragging the map is not treated as a click;
+- while a search is running, the rows and the map do not change the points.
 
 ### 7.5. Relationship Between Requirements, UI Design, and PySide6
 
@@ -374,7 +386,7 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | UI-01 | Main window and two tabs | `QMainWindow`, `QTabWidget`, `QWidget` | FR-01, FR-21 |
 | UI-02 | Map File / Open File | `QLabel`, `QPushButton`, `QFileDialog.getOpenFileName` with the `*.osm` filter | FR-01–06 |
 | UI-03 | Algorithm: Dijkstra / A* | `QRadioButton`, exclusive `QButtonGroup`, `QHBoxLayout` | FR-13, FR-18 |
-| UI-04 | Start Point / End Point | `QLabel`, color indicators, selection via mouse events | FR-11–12 |
+| UI-04 | Start Point / End Point (clickable rows that choose the point to set) | `QFrame` with a click signal, `QLabel`, color indicators, selection via mouse events | FR-11–12 |
 | UI-05 | Find Route / Clear | `QPushButton` | FR-14, FR-19 |
 | UI-06 | Map, roads, nodes, route | `QGraphicsView`, `QGraphicsScene`, `QGraphicsPathItem`, `QGraphicsEllipseItem` | FR-04, FR-15–16 |
 | UI-07 | Zoom + / − / Fit Map, pan | `QToolButton`, `QGraphicsView.scale`, `fitInView`, wheel/mouse event handling | FR-07–10 |
@@ -385,9 +397,9 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | UI-12 | Comparison charts | Matplotlib `FigureCanvasQTAgg` | FR-28 |
 | UI-13 | Export CSV | `QPushButton`, `QFileDialog.getSaveFileName` | FR-29 |
 | UI-14 | Map File / Active Area (read-only) | `QFrame`, `QLabel`, `QVBoxLayout` | FR-21–22, FR-30, FR-32 |
-| UI-15 | Experiment footer: status and progress (without repeating settings) | `QFrame`, `QHBoxLayout`, `QLabel`, `QProgressBar` | FR-24–27, FR-32 |
+| UI-15 | Experiment footer: status, progress, and total time (without repeating settings) | `QFrame`, `QHBoxLayout`, `QLabel`, `QProgressBar` | FR-24–27, FR-32 |
 
-**Layout:** tab bar at the top, settings on the left, main workspace on the right, and a full-width Route Search footer at the bottom. Use Qt layouts rather than absolute coordinates. Light neutral theme, blue accent, thin borders, and moderate corner rounding through Qt Style Sheets. There is no map legend. OSM attribution remains visible. Experiments uses the same structure: settings and active area information on the left, table and charts on the right, and a full-width footer at the bottom. There is no map or thumbnail. Both tabs use identical sidebar dimensions, spacing, fonts, button styles, borders, and footer styles; the workspace adapts through layouts. The file name is read-only and its sidebar section is titled `Map File` in both tabs. A thin line under the tab bar separates the tabs from the content. OSM attribution is visible in both tabs.
+**Layout:** tab bar at the top, settings on the left, main workspace on the right, and a full-width Route Search footer at the bottom. Use Qt layouts rather than absolute coordinates. Light neutral theme, blue accent, thin borders, and moderate corner rounding through Qt Style Sheets. There is no map legend. OSM attribution remains visible. Experiments uses the same structure: settings and active area information on the left, table and charts on the right, and a full-width footer at the bottom. There is no map or thumbnail. Both tabs use identical sidebar dimensions, spacing, fonts, button styles, borders, and footer styles; the workspace adapts through layouts. The file name is read-only and its sidebar section is titled `Map File` in both tabs. A thin line under the tab bar separates the tabs from the content. OSM attribution and the author line are visible in both tabs, at the bottom of the sidebar.
 
 **Graph colors:** roads are gray, regular nodes are white with a dark outline, explored nodes are green, the route is red, the start point is blue, and the end point is orange. Endpoint markers are drawn over the route. The colors of Dijkstra and A* in experiment charts may differ (blue and purple).
 
@@ -400,13 +412,13 @@ Visual references: `design/route-search-states.png` (six main states) and `desig
 | RS-03 Map ready | Roads and regular nodes | Disabled | Select start point |
 | RS-04 Start selected | Blue marker | Disabled | Select end point |
 | RS-05 Ready | Blue and orange markers | Enabled | Ready; metrics — |
-| RS-06 Searching | Fixed area, points | Disabled | Searching; name of the running algorithm |
+| RS-06 Searching | Points; the map can still be panned and zoomed | Disabled | Searching; name of the running algorithm |
 | RS-07 Route found | Red path, green visited nodes | Enabled | Algorithm, Route found, and all four metrics |
 | RS-08 No route found | Points and green visited nodes, without a red path | Enabled | Algorithm, No route found; length —, other actual metrics |
 | RS-09 Load error | Empty area or the previously successfully loaded map | Depending on the availability of valid points | Loading error message until the next user action |
-| RS-10 Algorithm changed / viewport changed | Remove the previous path and highlighting; retain points if they are within the active area | Depending on the availability of two points | Ready / Select points; metrics — |
+| RS-10 Algorithm or point changed | Remove the previous path and highlighting; retain the points; panning and zooming do not change the state | Depending on the availability of two points | Ready / Select points; metrics — |
 
-The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. When the area changes, the old result is invalidated; points outside it are reset with a message in the footer, and a point that remains inside keeps its role. Footer messages about rejected or reset points and loading errors are shown until the next user action (point selection, Clear, panning or zooming, loading). During execution, the search uses an immutable snapshot of the active subgraph; actions that modify input data (Open File, algorithm selection, Find Route, Clear, map panning, zooming, and point selection) are disabled until completion. While an experiment series is running, Open File and Find Route are disabled so that a parallel search does not distort the measurements; panning and zooming remain available because the series uses its own snapshot (FR-32). The footer shall not change height between states; metric labels remain in place and show `—` when no value is available. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
+The mockup shows RS-01, RS-02, RS-03, RS-05, RS-07, and RS-08. The remaining states use the same layout and the described rules. Automatic execution upon changing the algorithm is prohibited. Clear removes points and the result, but not the map, zoom level, or algorithm selection. Panning and zooming leave the points, the result, and the metrics as they are (7.3). The old result is invalidated only by a change of the algorithm, of a point, or of the map. Footer messages about rejected points, load errors, and failed searches are shown until the next user action (point selection, Clear, panning or zooming, loading). During execution, the search uses an immutable snapshot of the whole graph; actions that modify input data (Open File, algorithm selection, Find Route, Clear, and point selection) are disabled until completion, whereas panning and zooming stay available because they change nothing the search depends on. While an experiment series is running, Open File and Find Route are disabled so that a parallel search does not distort the measurements; panning and zooming remain available because the series uses its own snapshot (FR-32). The footer shall not change height between states; metric labels remain in place and show `—` when no value is available. For unknown loading progress, use an indeterminate `QProgressBar` (range 0,0); do not fabricate percentages.
 
 ### 7.7. Experiments States
 
@@ -417,11 +429,11 @@ The main area contains a per-pair table and comparison charts, without a map or 
 | EX-01 | No map loaded | Name and dimensions —; execution and export are unavailable; prompt to open a file in Route Search |
 | EX-02 | Ready | File name, area dimensions, and settings are available; empty table and charts; execution is available if there are enough eligible pairs |
 | EX-03 | Running | Fixed area snapshot, actual progress as a percentage of completed runs, without repeating the total number of runs; modification of input data and export are disabled |
-| EX-04 | Completed | Table, charts, export, and rerun are available; the footer displays Experiment Completed without numeric settings |
+| EX-04 | Completed | Table, charts, export, and rerun are available; the footer displays Experiment Completed and the total experiment time, without numeric settings |
 | EX-05 | Error | Clear message, rerun with valid data; incomplete results are not presented as a completed series |
 | EX-06 | Area changed | Current area information is updated; old results are explicitly marked as belonging to the previous snapshot; export contains the original metadata |
 
-The footer retains a constant height and the shared Route Search styling. In Experiments, it displays only the status, percentage completed during execution, and, if necessary, an error or outdated-results message. Series settings are not repeated. The conclusion is generated only from actual data. The PNG shows state EX-04; the remaining states are implemented using the same layout. Illustrative numbers and text in the mockup are not research results. If the mockup and requirements differ, the specification takes precedence.
+The footer retains a constant height and the shared Route Search styling. In Experiments, it displays only the status, percentage completed during execution, the total experiment time of a completed series, and, if necessary, an error or outdated-results message. The total time (`Total Time`, right-aligned like the Route Search metrics) is the whole series from its start to the last run, including pair generation, and not the sum of the measured algorithm times; it is shown in EX-04 and EX-06 (the stale results keep their own duration) and is absent in the other states. It is shown as `NN ms` below one second, `S.S s` below one minute, then `M min SS s` and `H h MM min`. Series settings are not repeated. The conclusion is generated only from actual data. The PNG shows state EX-04; the remaining states are implemented using the same layout. Illustrative numbers and text in the mockup are not research results. If the mockup and requirements differ, the specification takes precedence.
 
 ### 7.8. Technical Feasibility of the GUI
 
@@ -446,7 +458,7 @@ All listed elements can be implemented using standard Qt Widgets, a graphics sce
 
 The application shall support maps of different sizes within the capabilities of the local computer.
 
-Specific limits on file size, number of nodes, and map preparation time are determined after prototyping and testing on real `.osm` files.
+The maximum map file size is 1 GB. Limits on the number of nodes and map preparation time are determined after prototyping and testing on real `.osm` files.
 
 ### 8.2. Measuring Algorithm Performance
 
@@ -527,8 +539,8 @@ routelab/
 │   ├── data-sources.md
 │   └── plans/                  # step-by-step implementation plans
 │
-└── data/
-    ├── map.osm                 # demo map (OpenStreetMap, ODbL)
+└── maps/
+    ├── stanford-small.osm       # demo map (OpenStreetMap, ODbL)
     └── cache/
 ```
 
@@ -543,9 +555,9 @@ The structure is recommended. An internal cache may be used to accelerate subseq
 | AC-03 | The application automatically prepares the graph after file selection |
 | AC-04 | The loaded map is displayed as a road network |
 | AC-05 | The user can pan and zoom the map |
-| AC-06 | The algorithm execution area corresponds to the current map viewport |
+| AC-06 | The experiment area corresponds to the current map viewport; Route Search searches the whole map |
 | AC-07 | Both tabs use the same loaded map |
-| AC-08 | Start and end points are selected within the active area |
+| AC-08 | Start and end points can be selected on any node of the loaded map, including nodes outside the visible area |
 | AC-09 | Dijkstra and A\* find optimal routes |
 | AC-10 | All road connections are treated as bidirectional |
 | AC-11 | The found route and explored nodes are visually highlighted |
@@ -565,16 +577,22 @@ The following are additionally tested:
 - absence of a route;
 - multiple edges between two nodes;
 - an invalid or corrupted `.osm` file;
+- a file larger than the 1 GB limit;
 - changing the map area after selecting points;
 - changing the map area after running an experiment.
 
-Additional UI criteria: AC-20 — Find Route is unavailable without two valid points; AC-21 — the footer contains only one run and correctly displays metrics for an unsuccessful search; AC-22 — Experiments retains automatic comparison of both algorithms; AC-23 — all states RS-01–RS-10 comply with the rules in Section 7.6. AC-24 — Experiments contains no map, displays the current subgraph size, and uses the Route Search area; AC-25 — the same seed and unchanged subgraph produce the same list of pairs; AC-26 — changing the area does not replace metadata of completed experiments; AC-27 — states EX-01–EX-06 comply with Section 7.7.
+Additional UI criteria: AC-20 — Find Route is unavailable without two valid points; AC-21 — the footer contains only one run and correctly displays metrics for an unsuccessful search; AC-22 — Experiments retains automatic comparison of both algorithms; AC-23 — all states RS-01–RS-10 comply with the rules in Section 7.6. AC-24 — Experiments contains no map, displays the current subgraph size, and uses the Route Search viewport as its area; AC-25 — the same seed and unchanged subgraph produce the same list of pairs; AC-26 — changing the area does not replace metadata of completed experiments; AC-27 — states EX-01–EX-06 comply with Section 7.7.
 
 - AC-28 — the three lists accept only the specified values and have the defined default values.
 - AC-29 — the number of runs is calculated automatically as `2 × Point Pairs × Repeats`; a separate Algorithm Runs element is absent from the interface and does not modify series settings.
 - AC-30 — settings are displayed only in Experiment Settings; the footer and main area do not duplicate them.
 - AC-31 — insufficient eligible pairs prevent execution, and series parameters remain unchanged during execution.
 - AC-32 — changing settings after completion clears results and disables export until a new series is completed.
+- AC-33 — a file larger than 1 GB is rejected with a message before reading; the previous map stays loaded.
+- AC-34 — after a series completes, the Experiments footer shows its total time; the time is absent while running, after an error, and after the results are cleared.
+- AC-35 — the main window opens at its minimum size of 1100 × 720 px, and no table header, chart, or footer metric is clipped in either tab at that size; the application is named RouteLab.
+- AC-36 — panning and zooming after a search keep the points, the route, the explored nodes, and the footer metrics; a point outside the visible area stays selected and the search still runs.
+- AC-37 — after both points are set, choosing the `Start Point` or `End Point` row and clicking the map replaces only that point and clears the previous result.
 
 ## 12. Project Limitations
 
@@ -614,7 +632,7 @@ The development stages are decomposed into sequential tasks, one merge request e
 ## 14. Demonstration Scenario
 
 1.  Launch RouteLab.
-2.  Load the local `map.osm` file.
+2.  Load the local `stanford-small.osm` file.
 3.  Wait for automatic graph preparation to complete.
 4.  Show the loaded automotive road network.
 5.  Zoom in to the area of interest.

@@ -2,14 +2,18 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 from core.algorithms import Algorithm, SearchResult
-from core.viewport import ActiveArea
+from core.graph import Graph
 
 NO_VALUE = "—"
 METRIC_NAMES = ("Algorithm", "Route Length", "Visited Nodes", "Explored Edges", "Execution Time")
 EMPTY_METRICS = tuple((name, NO_VALUE) for name in METRIC_NAMES)
 
-POINTS_LEFT_AREA = "Selected points left the visible area. Select them again."
-END_EQUALS_START = "End point must differ from start point."
+POINTS_EQUAL = "Start and end points must be different nodes."
+
+
+class PointRole(Enum):
+    START = auto()
+    END = auto()
 
 
 class RsState(Enum):
@@ -50,7 +54,10 @@ def format_count(count: int) -> str:
 
 
 class RouteSearchModel:
-    """What the Route Search tab displays, without Qt (spec 7.6)."""
+    """What the Route Search tab displays, without Qt (spec 7.6).
+
+    It works on the whole loaded graph: panning and zooming never touch points or results.
+    """
 
     def __init__(self) -> None:
         self._algorithm = Algorithm.DIJKSTRA
@@ -58,9 +65,10 @@ class RouteSearchModel:
         self._loading = False
         self._searching = False
         self._experiment_running = False
-        self._area: ActiveArea | None = None
+        self._graph: Graph | None = None
         self._start: int | None = None
         self._end: int | None = None
+        self._target = PointRole.START
         self._result: SearchResult | None = None
         self._notice: tuple[str, str] | None = None  # (text, kind) until the next action
 
@@ -83,8 +91,14 @@ class RouteSearchModel:
         return self._file_name
 
     @property
-    def area(self) -> ActiveArea | None:
-        return self._area
+    def graph(self) -> Graph | None:
+        """The whole loaded road network, the search space of Route Search (4.2)."""
+        return self._graph
+
+    @property
+    def target(self) -> PointRole:
+        """The point that the next map click sets (7.4)."""
+        return self._target
 
     @property
     def start(self) -> int | None:
@@ -120,40 +134,52 @@ class RouteSearchModel:
         self._loading = False
         self._notice = (f"Failed to load map: {message}", "error")
 
-    def set_area(self, area: ActiveArea | None) -> None:
-        """Invalidates the result; points outside the new area are dropped (RS-10)."""
-        self._area = area
-        self._result = None
+    def dismiss_notice(self) -> bool:
+        """Panning and zooming end footer notices (7.6); True if there was one."""
+        dismissed = self._notice is not None
         self._notice = None
-        before = (self._start, self._end)
-        self._start, self._end = (node if self._in_area(node) else None for node in before)
-        if (self._start, self._end) != before:
-            self._notice = (POINTS_LEFT_AREA, "warning")
+        return dismissed
+
+    @property
+    def points_editable(self) -> bool:
+        return self._graph is not None and not self.busy
+
+    def set_target(self, role: PointRole) -> None:
+        """Chooses which point the next click sets, so a placed point can be refined (7.4)."""
+        if self.points_editable:
+            self._target = role
 
     def click_node(self, node: int) -> None:
-        """Fills the missing point (start first); with both set, starts a new selection (7.4)."""
-        if not self._in_area(node):
+        """Sets the target point; the other point, if missing, becomes the next target (7.4)."""
+        if not self.points_editable or not self._graph.has_node(node):
+            return
+        current, other = (
+            (self._start, self._end) if self._target is PointRole.START else (self._end, self._start)
+        )
+        if node == current:
+            return
+        self._notice = None
+        if node == other:
+            self._notice = (POINTS_EQUAL, "warning")
             return
         self._result = None
-        self._notice = None
-        if self._start is not None and self._end is not None:
-            self._start, self._end = node, None
-        elif node in (self._start, self._end):
-            self._notice = (END_EQUALS_START, "warning")
-        elif self._start is None:
+        if self._target is PointRole.START:
             self._start = node
+            self._target = PointRole.END if self._end is None else self._target
         else:
             self._end = node
+            self._target = PointRole.START if self._start is None else self._target
 
     def clear(self) -> None:
-        """Removes points, the result, and notices; the map, area, zoom, and algorithm stay (7.6)."""
+        """Removes points, the result, and notices; the map, zoom, and algorithm stay (7.6)."""
         self._start = self._end = None
+        self._target = PointRole.START
         self._result = None
         self._notice = None
 
-    def reset_for_new_map(self) -> None:
+    def reset_for_new_map(self, graph: Graph | None = None) -> None:
         self.clear()
-        self._area = None
+        self._graph = graph
 
     def set_algorithm(self, algorithm: Algorithm) -> None:
         """Clears the result and never starts a search (AC-13)."""
@@ -166,14 +192,14 @@ class RouteSearchModel:
         """A running series locks Open File and Find Route so its timings stay clean (7.6)."""
         self._experiment_running = running
 
-    def start_search(self) -> tuple[ActiveArea, int, int, Algorithm]:
-        """Returns the immutable snapshot the worker searches on."""
+    def start_search(self) -> tuple[Graph, int, int, Algorithm]:
+        """Returns the immutable snapshot the worker searches on: the whole graph."""
         if not self.find_enabled:
             raise RuntimeError("Find Route is not available in the current state")
         self._searching = True
         self._result = None
         self._notice = None
-        return self._area, self._start, self._end, self._algorithm
+        return self._graph, self._start, self._end, self._algorithm
 
     def search_succeeded(self, result: SearchResult) -> None:
         self._searching = False
@@ -183,9 +209,6 @@ class RouteSearchModel:
     def search_failed(self, message: str) -> None:
         self._searching = False
         self._notice = (f"Search failed: {message}", "error")
-
-    def _in_area(self, node: int | None) -> bool:
-        return node is not None and self._area is not None and self._area.contains_node(node)
 
     @property
     def footer(self) -> FooterContent:
@@ -222,9 +245,9 @@ class RouteSearchModel:
 
     @property
     def find_enabled(self) -> bool:
-        """Both points exist and lie in the active area (AC-20); also after a result (RS-07, RS-08)."""
-        points_valid = self._in_area(self._start) and self._in_area(self._end)
-        return not self.busy and not self._experiment_running and points_valid
+        """Both points are set (AC-20); also after a result (RS-07, RS-08)."""
+        has_points = self._start is not None and self._end is not None
+        return not self.busy and not self._experiment_running and has_points
 
     @property
     def clear_enabled(self) -> bool:

@@ -93,7 +93,7 @@ effect of the area size. `experiments/pairs.py` now requires a straight-line dis
 - `ExperimentSnapshot.min_pair_distance_m` and the CSV keys `min_pair_distance_m` and
   `min_pair_distance_rule` record the threshold.
 
-Measured on `data/map.osm` (50 pairs, seed 42; areas scaled around the center):
+Measured on `maps/stanford-small.osm` (50 pairs, seed 42; areas scaled around the center):
 
 | Area   | Eligible pairs | Mean visited, Dijkstra / A* | A*/Dijkstra | Min Dijkstra visited |
 |--------|----------------|-----------------------------|-------------|----------------------|
@@ -253,7 +253,7 @@ python main.py
   - with a grid map loaded and an area set, Run with Point Pairs=10 and Repeats=1 completes (wait with
     an event loop and timeout) and the table has 10 rows;
   - Export writes a file to `tmp_path` (call the export method with a path, bypassing the dialog).
-- Manual on `data/map.osm`:
+- Manual on `maps/stanford-small.osm`:
   1. run the defaults and watch the percentage progress;
   2. export a CSV and inspect the metadata;
   3. pan the map in Route Search; the results are marked stale and the area sizes update;
@@ -310,12 +310,12 @@ CSV export.
 - UI: a line under the tab bar as in the mockups; both tabs title the file section "Map File"
 - README: running experiments
 
-The footer never shows the numeric settings or the total run count (FR-36). On `data/map.osm` the
+The footer never shows the numeric settings or the total run count (FR-36). On `maps/stanford-small.osm` the
 default series (500 runs) finishes in well under a second.
 
 ## How to test
 1. `pytest`
-2. `python main.py`, load `data/map.osm`, open Experiments, run with defaults, export CSV
+2. `python main.py`, load `maps/stanford-small.osm`, open Experiments, run with defaults, export CSV
 3. Pan the map → results are marked as stale and the area sizes update; export → metadata keeps the
    original area and says `area_is_current_at_export: no`
 4. Change a setting → results cleared, Export disabled

@@ -12,7 +12,7 @@ found along the way, and finalize the user-facing documentation.
 
 ## In scope
 
-- Run the demo scenario from spec section 14 on `data/map.osm`.
+- Run the demo scenario from spec section 14 on `maps/stanford-small.osm`.
 - Walk through the acceptance checklist below and fix small issues: wording, enabled states, layout
   glitches, unhandled exceptions. Larger defects get their own follow-up issue and MR; list them in the
   MR description instead of fixing them here.
@@ -41,7 +41,7 @@ Mark each item pass or fail in the MR description.
 | Area           | Check                                                                                         | Spec            |
 |----------------|-----------------------------------------------------------------------------------------------|-----------------|
 | Startup        | `python main.py` starts on a clean venv created per README                                    | AC-01           |
-| Loading        | Open `data/map.osm`; loading overlay with indeterminate progress; UI stays responsive         | AC-02, AC-03, FR-06 |
+| Loading        | Open `maps/stanford-small.osm`; loading overlay with indeterminate progress; UI stays responsive         | AC-02, AC-03, FR-06 |
 | Loading errors | corrupt, non-OSM, empty, and no-roads fixtures show clear errors; the previous map is kept    | AC-18, RS-09    |
 | Map            | Gray roads, white nodes with dark border, attribution visible in both tabs                    | AC-04, 3.6      |
 | Navigation     | Pan, wheel zoom, `+`, `−`, Fit; Fit returns to the initial extent                             | AC-05, 7.3      |
@@ -89,7 +89,7 @@ Mark each item pass or fail in the MR description.
 
 ### `docs/data-sources.md`
 
-- Source: OpenStreetMap, exported as OSM XML; the demo file `data/map.osm` covers the Stanford
+- Source: OpenStreetMap, exported as OSM XML; the demo file `maps/stanford-small.osm` covers the Stanford
   University area (bounds from the file header).
 - License: Open Database License (ODbL) 1.0. The attribution "Map data © OpenStreetMap
   contributors" is shown in the UI and written to the CSV metadata. Links:
@@ -105,7 +105,7 @@ Mark each item pass or fail in the MR description.
 
 Collect on the developer machine:
 
-- `data/map.osm`: file size, graph nodes and edges after processing, load time, scene build time;
+- `maps/stanford-small.osm`: file size, graph nodes and edges after processing, load time, scene build time;
 - one route search per algorithm in full view: visited nodes and time;
 - experiment duration with defaults in full view.
 
@@ -128,7 +128,7 @@ python main.py   # run the full demo scenario (spec section 14)
 ```text
 chore: verify acceptance criteria and finalize documentation
 
-- run the demo scenario and acceptance checklist on data/map.osm
+- run the demo scenario and acceptance checklist on maps/stanford-small.osm
 - fix small issues found during QA
 - finalize README usage, limitations and CSV format notes
 - document data sources, ODbL attribution and model limitations
@@ -154,7 +154,7 @@ user documentation.
 <copy the checklist table with pass/fail for each row>
 
 ## Performance (developer machine)
-- data/map.osm: <size> MB, <nodes> nodes, <edges> edges, load <s> s, scene build <ms> ms
+- maps/stanford-small.osm: <size> MB, <nodes> nodes, <edges> edges, load <s> s, scene build <ms> ms
 - Full-view search: Dijkstra <visited>/<ms>, A* <visited>/<ms>
 - Default experiment (50 pairs × 5 repeats): <s> s
 

@@ -5,6 +5,7 @@ import networkx as nx
 import osmnx as ox
 
 _EXTRA_WAY_TAGS = ("motor_vehicle", "motorcar")
+MAX_FILE_SIZE = 1024**3  # 1 GB; the whole graph is held in memory (spec 8.1)
 
 
 class MapLoadError(Exception):
@@ -16,8 +17,14 @@ def validate_osm_file(path: Path) -> None:
         raise MapLoadError(f"The file {path.name!r} does not exist.")
     if path.suffix.lower() != ".osm":
         raise MapLoadError("Only OpenStreetMap XML files with the .osm extension are supported.")
-    if path.stat().st_size == 0:
+    size = path.stat().st_size
+    if size == 0:
         raise MapLoadError(f"The file {path.name!r} is empty.")
+    if size > MAX_FILE_SIZE:
+        raise MapLoadError(
+            f"The file {path.name!r} is {size / 1024**3:.1f} GB, "
+            f"which exceeds the {MAX_FILE_SIZE // 1024**3} GB limit. Use a smaller area."
+        )
     try:
         with path.open("rb") as file:
             _, root = next(ET.iterparse(file, events=("start",)))
