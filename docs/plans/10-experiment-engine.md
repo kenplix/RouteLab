@@ -218,7 +218,7 @@ def write_csv(path: Path, result: ExperimentResult, area_is_current: bool) -> No
 - `NotEnoughPairsError(requested, available)` keeps both numbers as attributes, so the UI can show
   them (FR-35) without parsing the message.
 - `ExperimentResult.records` is excluded from `repr` (up to 4000 records).
-- Performance on `data/map.osm` (280 nodes): 500 runs ≈ 0.03 s, 4000 runs ≈ 0.2 s.
+- Performance on `maps/stanford-small.osm` (280 nodes): 500 runs ≈ 0.03 s, 4000 runs ≈ 0.2 s.
 
 ## Tests and verification
 
@@ -286,7 +286,7 @@ statistics and CSV export.
   planned and executed runs) followed by raw per-run rows
 - `docs/spec.md` 1.8: CSV value format (`yes`/`no`, empty length for missing routes, `\n` endings)
 
-No Qt imports in `experiments/`. On `data/map.osm`, 500 runs take about 0.03 s and 4000 runs about
+No Qt imports in `experiments/`. On `maps/stanford-small.osm`, 500 runs take about 0.03 s and 4000 runs about
 0.2 s; Dijkstra and A* route lengths match for every pair.
 
 ## How to test

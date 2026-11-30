@@ -79,6 +79,8 @@ def test_run_fills_table_and_unlocks(view, wait_until):
     assert view.results_model.rowCount() == 10
     assert view.footer.status_label.text() == "Experiment Completed"
     assert view.footer.progress_bar.isHidden()
+    (name, value), = view.footer.metrics
+    assert name == "Total Time" and value.endswith(("ms", " s"))
     assert view.export_button.isEnabled() and view.pairs_combo.isEnabled()
 
 
@@ -107,4 +109,21 @@ def test_area_change_marks_stale_and_setting_change_clears(view, wait_until, gri
     view.state.set_view_bounds(b)
     select(view.seed_combo, 7)
     assert view.results_model.rowCount() == 0
+    assert view.footer.metrics == []
     assert not view.export_button.isEnabled()
+
+
+def test_charts_follow_results(view, wait_until, grid_map):
+    charts = view.charts
+    assert all(card.pages.currentWidget() is card.empty_label for card in charts.cards)
+    run(view, wait_until)
+    assert all(card.pages.currentWidget() is not card.empty_label for card in charts.cards)
+    assert len(charts.length_card.axes.patches) == 20  # 10 pairs x 2 algorithms
+
+    # Stale results keep their charts (EX-06); a settings change clears them.
+    b = grid_map.bounds
+    view.state.set_view_bounds(Bounds(b.min_x, b.min_y, b.max_x, (b.min_y + b.max_y) / 2))
+    assert charts.time_card.pages.currentWidget() is charts.time_card.canvas
+    view.state.set_view_bounds(b)
+    select(view.seed_combo, 7)
+    assert all(card.pages.currentWidget() is card.empty_label for card in charts.cards)

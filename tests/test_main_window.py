@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QMessageBox
 
-from app.main_window import MainWindow
+from app.main_window import WINDOW_SIZE, MainWindow
 from app.route_search_model import RsState
 from app.widgets import FOOTER_HEIGHT, SIDEBAR_WIDTH, Footer
 
@@ -56,6 +56,7 @@ def test_attribution_is_present_in_both_tabs(window):
     for view in views(window):
         texts = [label.text() for label in view.findChildren(QLabel)]
         assert any("OpenStreetMap" in text and "contributors" in text for text in texts)
+        assert any("Author: Oleksandr Tolstoi" in text for text in texts)
 
 
 def test_footers_and_sidebars_have_the_same_fixed_size(window):
@@ -185,7 +186,7 @@ def test_selecting_points_shows_markers_and_enables_find(loaded):
     assert rs.find_button.isEnabled()
 
 
-def test_zooming_a_point_out_of_view_resets_it(loaded, wait_until):
+def test_zooming_away_from_a_point_keeps_it(loaded, wait_until):
     rs = loaded.route_search
     graph = loaded.state.map_data.graph
     click_node(loaded, 5)  # near the center of the grid
@@ -195,11 +196,12 @@ def test_zooming_a_point_out_of_view_resets_it(loaded, wait_until):
         rs.map_view.zoom_in()
     wait_until(lambda: not loaded.state.active_area.contains_node(10))
 
+    # The point left the visible area, which only matters to Experiments (7.3).
     assert loaded.state.active_area.node_count < graph.node_count
-    assert (rs.model.start, rs.model.end) == (5, None)
-    assert rs.footer.status_label.text() == "Selected points left the visible area. Select them again."
-    assert rs.map_view.end_layer.point_count == 0
-    assert not rs.find_button.isEnabled()
+    assert (rs.model.start, rs.model.end) == (5, 10)
+    assert rs.map_view.end_layer.point_count == 1
+    assert rs.find_button.isEnabled()
+    assert rs.footer.status_label.text() == "Ready to find route (Dijkstra)"
 
 
 def test_clear_keeps_map_and_zoom(loaded):
@@ -226,10 +228,27 @@ def test_loading_another_map_resets_points(loaded, wait_until):
     rs = loaded.route_search
     assert (rs.model.start, rs.model.end) == (None, None)
     assert rs.map_view.start_layer.point_count == 0
-    assert rs.model.area is loaded.state.active_area is not None
+    assert rs.model.graph is loaded.state.map_data.graph
 
 
 def test_both_tabs_use_the_same_file_section_title(window):
     for view in views(window):
         titles = [label.text() for label in view.findChildren(QLabel) if label.objectName() == "sectionTitle"]
         assert titles[0] == "Map File"
+
+
+def test_window_opens_at_its_minimum_size(window):
+    assert window.minimumSize() == window.size()
+    assert (window.width(), window.height()) == WINDOW_SIZE
+
+
+def test_results_table_headers_are_not_clipped_at_minimum_size(window, make_summary, qapp):
+    window.show()
+    window.tabs.setCurrentWidget(window.experiments)
+    table = window.experiments.table
+    window.experiments.results_model.set_summary(make_summary(pairs=50))
+    qapp.processEvents()
+    header = table.horizontalHeader()
+    for section in range(header.count()):
+        assert header.sectionSize(section) >= header.sectionSizeHint(section)
+    assert not table.horizontalScrollBar().isVisible()

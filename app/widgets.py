@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from app import theme
+from app.branding import AUTHOR
 
 SIDEBAR_WIDTH = 240
 FOOTER_HEIGHT = 56
@@ -21,7 +22,7 @@ _STATUS_ICONS: dict[str, tuple[str, str]] = {
 }
 
 
-def _status_pixmap(kind: StatusKind, size: int = 20) -> QPixmap:
+def status_pixmap(kind: StatusKind, size: int = 20) -> QPixmap:
     color, glyph = _STATUS_ICONS[kind]
     pixmap = QPixmap(size * 2, size * 2)
     pixmap.setDevicePixelRatio(2)
@@ -44,7 +45,7 @@ def _status_pixmap(kind: StatusKind, size: int = 20) -> QPixmap:
 class AttributionLabel(QLabel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(
-            f'Map data © <a href="{OSM_COPYRIGHT_URL}">OpenStreetMap</a> contributors',
+            f'Map data © <a href="{OSM_COPYRIGHT_URL}">OpenStreetMap</a> contributors<br>Author: {AUTHOR}',
             parent,
             objectName="attribution",
             openExternalLinks=True,
@@ -110,7 +111,7 @@ class Footer(QFrame):
         return list(self._metrics)
 
     def set_status(self, text: str, kind: StatusKind) -> None:
-        self.status_icon.setPixmap(_status_pixmap(kind))
+        self.status_icon.setPixmap(status_pixmap(kind))
         self.status_label.setText(text)
 
     def set_metrics(self, metrics: list[tuple[str, str]]) -> None:

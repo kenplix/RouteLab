@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from core.algorithms import Algorithm, run_search
 from core.map_processor import MapData
@@ -77,6 +77,11 @@ class ExperimentResult:
     @property
     def executed_runs(self) -> int:
         return len(self.records)
+
+    @property
+    def duration(self) -> timedelta:
+        """Whole series from the snapshot to the last run, including pair generation."""
+        return self.finished_at - self.snapshot.started_at
 
 
 class ExperimentCancelled(Exception):

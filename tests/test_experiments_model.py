@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from app.experiments_model import (
     STALE_TEXT,
     ExperimentsModel,
     ExState,
+    format_duration,
 )
 from core.map_processor import load_map
 from core.viewport import Bounds, build_active_area
@@ -119,6 +121,7 @@ def test_success_enables_export(ready):
     assert len(ready.summary.pairs) == 10
     assert not ready.stale
     assert footer(ready) == (COMPLETED_TEXT, "success", None)
+    assert ready.footer.metrics == (("Total Time", format_duration(ready.result.duration)),)
 
 
 @pytest.mark.parametrize("change", ["set_point_pairs", "set_repeats", "set_seed"])
@@ -147,6 +150,7 @@ def test_area_change_marks_results_stale(ready, grid_map):
     assert ready.area.node_count == 3  # current area sizes are shown (EX-06)
     assert ready.export_enabled
     assert footer(ready) == (STALE_TEXT, "warning", None)
+    assert ready.footer.metrics[0][0] == "Total Time"  # the stale result keeps its duration
 
     ready.set_area(full_area(grid_map))
     assert not ready.stale
@@ -180,6 +184,23 @@ def test_failure_keeps_no_result(ready):
 
     ready.set_seed(7)
     assert ready.state is ExState.READY
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [(0.04, "40 ms"), (1, "1.0 s"), (12.34, "12.3 s"), (59.94, "59.9 s"), (60, "1 min 00 s"), (125.4, "2 min 05 s"),
+     (3600, "1 h 00 min"), (3725, "1 h 02 min")],
+)
+def test_format_duration(seconds, expected):
+    assert format_duration(timedelta(seconds=seconds)) == expected
+
+
+def test_no_total_time_without_a_completed_series(ready):
+    assert ready.footer.metrics == ()
+    ready.start_run()
+    assert ready.footer.metrics == ()
+    ready.run_failed("x")
+    assert ready.footer.metrics == ()
 
 
 def test_footer_never_shows_numeric_settings(ready, grid_map):

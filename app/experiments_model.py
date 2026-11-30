@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from enum import Enum, auto
 
 from core.map_processor import MapData
@@ -22,6 +23,19 @@ STALE_TEXT = (
 )
 
 
+def format_duration(duration: timedelta) -> str:
+    seconds = duration.total_seconds()
+    if seconds < 1:
+        return f"{seconds * 1000:.0f} ms"
+    if seconds < 60:
+        return f"{seconds:.1f} s"
+    minutes, whole_seconds = divmod(round(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {minutes:02d} min"
+    return f"{minutes} min {whole_seconds:02d} s"
+
+
 class ExState(Enum):
     NO_MAP = auto()  # EX-01
     READY = auto()  # EX-02
@@ -37,6 +51,7 @@ class ExperimentsFooter:
     status: str
     kind: str  # info | busy | success | error | warning
     progress: int | None = None  # percentage of completed runs while running
+    metrics: tuple[tuple[str, str], ...] = ()  # "Total Time" of a completed series
 
 
 class ExperimentsModel:
@@ -184,9 +199,10 @@ class ExperimentsModel:
         if state is ExState.RUNNING:
             return ExperimentsFooter(RUNNING_TEXT, "busy", self._percent)
         if state is ExState.COMPLETED:
+            total = (("Total Time", format_duration(self._result.duration)),)
             if self.stale:
-                return ExperimentsFooter(STALE_TEXT, "warning")
-            return ExperimentsFooter(COMPLETED_TEXT, "success")
+                return ExperimentsFooter(STALE_TEXT, "warning", metrics=total)
+            return ExperimentsFooter(COMPLETED_TEXT, "success", metrics=total)
         if state is ExState.ERROR:
             return ExperimentsFooter(f"Experiment failed: {self._error}", "error")
         if self._available_pairs < min(POINT_PAIRS_OPTIONS):

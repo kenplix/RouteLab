@@ -133,7 +133,7 @@ python main.py
     a running experiment disables Find Route and Open File but not map navigation.
 - More model tests: stale results are ignored, search errors, re-running with another algorithm
   replaces the result, the experiment lock.
-- Manual on `data/map.osm`:
+- Manual on `maps/stanford-small.osm`:
   1. Dijkstra then A* on the same pair (the route is identical and A* usually visits fewer nodes);
   2. pick two points in disconnected parts (zoom so that the area splits) and check RS-08;
   3. verify that the footer never changes height.
@@ -182,7 +182,7 @@ route, visited nodes and metrics of the latest run are shown.
 
 ## How to test
 1. `pytest`
-2. `python main.py`, load `data/map.osm`, select two points, run Dijkstra, switch to A*, run again
+2. `python main.py`, load `maps/stanford-small.osm`, select two points, run Dijkstra, switch to A*, run again
 3. Zoom so the area splits into components, pick points in different parts → "No route found"
 
 ## Spec coverage

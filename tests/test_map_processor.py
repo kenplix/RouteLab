@@ -12,7 +12,7 @@ from core.map_processor import STAGES, is_drivable, load_map
 from core.osm_loader import MapLoadError
 
 FIXTURES = Path(__file__).parent / "fixtures"
-DEMO_MAP = Path(__file__).parent.parent / "data" / "map.osm"
+DEMO_MAP = Path(__file__).parent.parent / "maps" / "stanford-small.osm"
 GRID_LONLAT = {
     2: (-122.1710, 37.4300), 3: (-122.1700, 37.4300), 4: (-122.1720, 37.4310),
     5: (-122.1710, 37.4310), 6: (-122.1700, 37.4310), 7: (-122.1720, 37.4320),

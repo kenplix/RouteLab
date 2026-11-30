@@ -18,7 +18,7 @@ route. The view holds no route-search logic.
 - A debounced `viewport_changed(Bounds)` signal.
 - A `map_clicked(x, y)` signal in projected coordinates (a click without a drag).
 - A temporary developer hook so the view can be seen before task 07: `python -m app.map_view
-  data/map.osm` opens a window with the map. Remove it in task 07 or keep it as a tiny `__main__`
+  maps/stanford-small.osm` opens a window with the map. Remove it in task 07 or keep it as a tiny `__main__`
   block.
 
 ## Out of scope
@@ -41,7 +41,7 @@ File dialog and loading UI (task 07), node selection logic (task 08), search (ta
 - `visible_bounds() -> Bounds`: `mapToScene(viewport().rect()).boundingRect()` converted back to
   projected coordinates.
 
-### Rendering (performance matters on `data/map.osm`)
+### Rendering (performance matters on `maps/stanford-small.osm`)
 
 - Roads: a single `QGraphicsPathItem` whose `QPainterPath` contains every edge polyline. Use a gray
   **cosmetic** pen (about 1.2 px) so the width does not scale with zoom. Z value 0.
@@ -96,7 +96,7 @@ disabled when no graph is set.
 
 ```bash
 pytest tests/test_map_view.py
-python -m app.map_view data/map.osm   # manual check: pan, wheel zoom, +/−/fit, smooth rendering
+python -m app.map_view maps/stanford-small.osm   # manual check: pan, wheel zoom, +/−/fit, smooth rendering
 ```
 
 Headless tests with `qapp`, using the graph from `tests/fixtures/grid.osm` via `load_map`:
@@ -108,7 +108,7 @@ Headless tests with `qapp`, using the graph from `tests/fixtures/grid.osm` via `
 - `to_scene` and `from_scene` round-trip.
 - `set_graph(None)` clears the scene and disables the tool buttons.
 
-Manual: on `data/map.osm`, panning and zooming feel smooth; record approximate node and edge counts and
+Manual: on `maps/stanford-small.osm`, panning and zooming feel smooth; record approximate node and edge counts and
 the scene build time in the MR description.
 
 ## Definition of done
@@ -151,10 +151,10 @@ supports navigation, and reports the visible area that defines the active subgra
 
 ## How to test
 1. `pytest tests/test_map_view.py`
-2. `python -m app.map_view data/map.osm`: pan, zoom, fit
+2. `python -m app.map_view maps/stanford-small.osm`: pan, zoom, fit
 
 ## Performance notes
-<fill in: node and edge counts of data/map.osm, scene build time, subjective smoothness>
+<fill in: node and edge counts of maps/stanford-small.osm, scene build time, subjective smoothness>
 
 ## Spec coverage
 3.5, 7.2, 7.3, UI-06, UI-07, FR-04, FR-07–FR-10, AC-04, AC-05

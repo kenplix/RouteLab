@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.charts_panel import ChartsPanel
 from app.experiments_model import ExperimentsModel
 from app.results_table import ResultsTableModel
 from app.route_search_model import format_count
@@ -89,12 +90,15 @@ class ExperimentsView(TabLayout):
         self.table.setModel(self.results_model)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        # Reserved for the comparison charts (task 12).
-        self.charts_placeholder = QWidget()
+        header = self.table.horizontalHeader()
+        # Columns fit their headers and values; the node id columns take the spare width.
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        for column in (1, 2):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+        self.charts = ChartsPanel()
         self.workspace_layout.addWidget(QLabel("Results", objectName="workspaceTitle"))
         self.workspace_layout.addWidget(self.table, 55)
-        self.workspace_layout.addWidget(self.charts_placeholder, 45)
+        self.workspace_layout.addWidget(self.charts, 45)
 
         state.map_changed.connect(self._map_changed)
         state.area_changed.connect(self._area_changed)
@@ -185,12 +189,14 @@ class ExperimentsView(TabLayout):
         self.run_button.setEnabled(model.run_enabled)
         self.export_button.setEnabled(model.export_enabled)
         self.results_model.set_summary(model.summary)
+        self.charts.set_summary(model.summary)
         self._render_footer()
 
     def _render_footer(self) -> None:
         footer = self.model.footer
         self.footer.set_status(footer.status, footer.kind)
         self.footer.set_progress(footer.progress)
+        self.footer.set_metrics(list(footer.metrics))
 
 
 def _combo(options: tuple[int, ...], default: int, on_change) -> QComboBox:

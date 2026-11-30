@@ -14,13 +14,13 @@ Create the project skeleton so that `python main.py` opens an empty RouteLab win
 - Package layout from the overview (`app/`, `core/`, `core/algorithms/`, `experiments/`, `tests/`),
   each package with an empty `__init__.py`.
 - `requirements.txt`, `pyproject.toml` (pytest config only). `.gitignore` already exists and ignores
-  `data/cache/`; do not change it.
+  `maps/cache/`; do not change it.
 - Minimal `app/main_window.py`: `QMainWindow` titled `RouteLab`, a `QTabWidget` with two placeholder
   tabs `Route Search` and `Experiments`, plus a `run()` entry point.
 - `main.py` calls `app.main_window.run()`.
 - `tests/conftest.py` with headless Qt setup and a `qapp` fixture, plus one smoke test.
 - `README.md` in English.
-- Commit the demo map `data/map.osm` (11 MB, OpenStreetMap extract).
+- Commit the demo map `maps/stanford-small.osm` (11 MB, OpenStreetMap extract).
 
 ## Out of scope
 
@@ -41,7 +41,7 @@ Any real UI layout, styling, map loading, or algorithms.
 | `tests/conftest.py`          | create                                                       |
 | `tests/test_main_window.py`  | create                                                       |
 | `README.md`                  | rewrite                                                      |
-| `data/map.osm`               | add to git as-is (already on disk)                           |
+| `maps/stanford-small.osm`               | add to git as-is (already on disk)                           |
 
 ## Implementation notes
 
@@ -94,7 +94,7 @@ markers = ["slow: tests that load the full demo map"]
    source .venv/bin/activate    # Windows: .venv\Scripts\activate
    pip install -r requirements.txt
    ```
-4. Run: `python main.py`, then open `data/map.osm` via **Open File** (the demo map of the Stanford
+4. Run: `python main.py`, then open `maps/stanford-small.osm` via **Open File** (the demo map of the Stanford
    area). Note that loading is wired up in a later task; keep the sentence future-proof, e.g.
    "Use Open File in the Route Search tab to load an `.osm` file".
 5. Tests: `pytest`, plus `pytest -m "not slow"` to skip tests on the full demo map.
@@ -119,7 +119,7 @@ widget has two tabs titled `Route Search` and `Experiments`.
 - `pytest` passes headless.
 - `python main.py` shows the window.
 - README contains working setup, run, and test instructions and the OSM attribution.
-- `data/map.osm` is part of the change set.
+- `maps/stanford-small.osm` is part of the change set.
 
 ## Commit message
 
@@ -130,7 +130,7 @@ chore: scaffold project structure and tooling
 - add requirements.txt and pytest configuration
 - open an empty RouteLab window with Route Search and Experiments tabs
 - document setup, run and test steps in README
-- add demo OpenStreetMap extract data/map.osm
+- add demo OpenStreetMap extract maps/stanford-small.osm
 ```
 
 ## MR title
@@ -151,7 +151,7 @@ an empty main window with two tabs, README, and the demo map.
 - `main.py` launches `MainWindow` with "Route Search" and "Experiments" tabs
 - Headless Qt test fixture and a smoke test
 - README: setup, run, tests, OSM data attribution (ODbL)
-- `data/map.osm` demo map
+- `maps/stanford-small.osm` demo map
 
 ## How to test
 1. `pip install -r requirements.txt`

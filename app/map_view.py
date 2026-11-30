@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QFrame,
@@ -263,18 +263,38 @@ class MapView(QGraphicsView):
             self.viewport_changed.emit(bounds)
 
     def wheelEvent(self, event) -> None:
-        """Vertical scrolling zooms; horizontal scrolling (two-finger swipe, Shift+wheel) pans."""
+        """Touchpad: a two-finger swipe pans, Ctrl+scroll (pinch on Windows/Linux) zooms.
+
+        A mouse reports no pixels: the wheel zooms and Shift+wheel pans horizontally.
+        """
         if self._can_navigate():
-            delta = event.angleDelta()
-            if abs(delta.x()) > abs(delta.y()):
-                # Trackpads report exact pixels, so the map follows the fingers; wheels only report
-                # angles, so one notch (120) moves WHEEL_PAN_PX.
-                pixels = event.pixelDelta().x() or delta.x() / 120 * WHEEL_PAN_PX
-                bar = self.horizontalScrollBar()
-                bar.setValue(bar.value() - round(pixels))
+            angle, pixels = event.angleDelta(), event.pixelDelta()
+            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                self._zoom(ZOOM_STEP ** (angle.y() / 120), self.transformationAnchor())
+            elif not pixels.isNull():
+                # Exact pixels: the map follows the fingers.
+                self._pan(pixels.x(), pixels.y())
+            elif abs(angle.x()) > abs(angle.y()):
+                self._pan(angle.x() / 120 * WHEEL_PAN_PX, 0)  # one notch is WHEEL_PAN_PX
             else:
-                self._zoom(ZOOM_STEP ** (delta.y() / 120), self.transformationAnchor())
+                self._zoom(ZOOM_STEP ** (angle.y() / 120), self.transformationAnchor())
         event.accept()
+
+    def viewportEvent(self, event) -> bool:
+        """The macOS touchpad pinch arrives as a native zoom gesture; `value` is the relative change."""
+        if (
+            event.type() == QEvent.Type.NativeGesture
+            and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture
+        ):
+            self._zoom(1 + event.value(), self.transformationAnchor())
+            event.accept()
+            return True
+        return super().viewportEvent(event)
+
+    def _pan(self, dx: float, dy: float) -> None:
+        """Moves the content by (dx, dy) screen pixels; Qt's default scrolling ignores pixel deltas."""
+        for bar, delta in ((self.horizontalScrollBar(), dx), (self.verticalScrollBar(), dy)):
+            bar.setValue(bar.value() - round(delta))
 
     def keyPressEvent(self, event) -> None:
         # Arrow keys would scroll the view and change the active area.

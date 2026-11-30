@@ -15,4 +15,4 @@ venv/
 .DS_Store
 
 # Application cache
-data/cache/
+maps/cache/

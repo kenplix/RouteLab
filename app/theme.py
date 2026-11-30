@@ -79,6 +79,22 @@ QLabel#sectionTitle, QLabel#workspaceTitle {{
 QLabel#workspaceTitle {{
     font-size: 15px;
 }}
+QFrame#chartCard {{
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+}}
+QLabel#cardTitle {{
+    font-size: 13px;
+    font-weight: 600;
+}}
+QPlainTextEdit#summaryText {{
+    background: transparent;
+}}
+QPushButton#cardButton {{
+    padding: 2px 8px;
+    font-size: 11px;
+}}
 QLabel#statusText {{
     font-weight: 600;
 }}
@@ -93,6 +109,14 @@ QLabel#fileName {{
     border: 1px solid {BORDER};
     border-radius: 6px;
     padding: 5px 8px;
+}}
+QFrame#pointRow {{
+    border: 1px solid transparent;
+    border-radius: 6px;
+}}
+QFrame#pointRow[active="true"] {{
+    background: {FIELD};
+    border-color: {BORDER};
 }}
 QLabel#startDot, QLabel#endDot {{
     border-radius: 5px;

@@ -36,7 +36,7 @@ Point selection, active area, search (tasks 08 and 09). Experiments logic (tasks
 | `app/main_window.py`              | modify (stop running workers on close) |
 | `tests/test_workers.py`           | create |
 | `tests/test_route_search_model.py`| create |
-| `README.md`                       | modify: "Open File → data/map.osm" usage |
+| `README.md`                       | modify: "Open File → maps/stanford-small.osm" usage |
 
 ## Implementation notes
 
@@ -103,7 +103,7 @@ class RouteSearchModel:
 ### `RouteSearchView` wiring
 
 - `Open File…` → `QFileDialog.getOpenFileName(self, "Open OpenStreetMap file", start_dir,
-  "OpenStreetMap XML (*.osm)")`. The start directory is the last used directory, or `data/` if it
+  "OpenStreetMap XML (*.osm)")`. The start directory is the last used directory, or `maps/` if it
   exists.
 - Start loading: model `start_loading` and render; `start_task(load_map(path, on_stage=report))`.
 - Workspace `QStackedWidget` pages:
@@ -130,7 +130,7 @@ class RouteSearchModel:
 
 ```bash
 pytest
-python main.py   # Open File → data/map.osm: loading overlay, then fitted map; try a corrupt file
+python main.py   # Open File → maps/stanford-small.osm: loading overlay, then fitted map; try a corrupt file
 ```
 
 - `test_route_search_model.py`: the transitions NO_MAP → LOADING → MAP_READY; LOADING → error with no
@@ -139,7 +139,7 @@ python main.py   # Open File → data/map.osm: loading overlay, then fitted map;
 - `test_workers.py` (with `qapp`): a task that returns a value emits `succeeded`; a task that raises
   emits `failed` with the message; progress payloads arrive in order. Use `QEventLoop` and a timeout to
   wait.
-- Manual: load `data/map.osm`, then `tests/fixtures/corrupt.osm` (error dialog, previous map stays), then
+- Manual: load `maps/stanford-small.osm`, then `tests/fixtures/corrupt.osm` (error dialog, previous map stays), then
   `tests/fixtures/grid.osm` (map replaced). The UI never freezes during loading.
 
 ## Definition of done
@@ -183,7 +183,7 @@ background thread, and the fitted road network appears. Errors are reported clea
 
 ## How to test
 1. `pytest`
-2. `python main.py` → Open File → `data/map.osm`
+2. `python main.py` → Open File → `maps/stanford-small.osm`
 3. Open `tests/fixtures/corrupt.osm` → error, previous map stays
 4. Open `tests/fixtures/grid.osm` → map replaced
 
