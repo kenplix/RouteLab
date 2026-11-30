@@ -35,6 +35,19 @@ both tabs. If a file cannot be loaded, an error is shown and the previously load
 Map navigation: drag to pan; scroll vertically (mouse wheel or two-finger swipe) to zoom; swipe
 horizontally with two fingers (or Shift+wheel) to pan left and right; `+`, `−`, and Fit Map buttons are
 in the top-right corner. Click a node to select the start point, then another node for the end point.
+Choose **Dijkstra** or **A\*** and click **Find Route**.
+
+## Running experiments
+
+The **Experiments** tab uses the map and the visible area from **Route Search**; zoom or pan there to
+change the area. Choose **Point Pairs**, **Repeats**, and **Random Seed**, then click
+**Run Experiment**. Both algorithms run on the same random pairs of connected nodes; the footer shows
+the progress. The two nodes of a pair are at least a quarter of the area's diagonal apart (straight
+line), so a larger visible area produces longer routes and the results differ between zoom levels. The table lists each pair with the visited nodes and the median time of each algorithm.
+**Export CSV** saves every individual run together with the map, area, and settings metadata.
+
+Point Pairs values that the current area cannot provide are disabled. If the area changes after a run,
+the results are marked as belonging to the previous area; changing a setting clears them.
 
 ## Tests
 

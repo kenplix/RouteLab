@@ -5,7 +5,7 @@ import pytest
 from core.algorithms import Algorithm
 from core.map_processor import load_map
 from core.viewport import Bounds, build_active_area
-from experiments.pairs import NotEnoughPairsError, generate_pairs
+from experiments.pairs import NotEnoughPairsError, generate_pairs, min_pair_distance
 from experiments.runner import (
     DEFAULT_POINT_PAIRS,
     DEFAULT_REPEATS,
@@ -97,6 +97,7 @@ def test_snapshot_freezes_map_area_and_settings(grid_map, grid_area):
     assert snapshot.bounds == grid_area.bounds
     assert snapshot.lonlat_bounds == grid_area.lonlat_bounds
     assert (snapshot.node_count, snapshot.edge_count) == (grid_area.node_count, grid_area.edge_count)
+    assert snapshot.min_pair_distance_m == pytest.approx(min_pair_distance(grid_area.graph))
     assert snapshot.config is SMALL
     assert snapshot.started_at.tzinfo is not None
 

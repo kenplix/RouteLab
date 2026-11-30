@@ -37,6 +37,9 @@ QTabWidget::pane {{
     border: none;
     border-top: 1px solid {BORDER};
 }}
+QTabWidget::tab-bar {{
+    left: 12px;
+}}
 QTabBar::tab {{
     background: {FIELD};
     color: {TEXT};

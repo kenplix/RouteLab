@@ -176,9 +176,11 @@ details.
   recomputation creates a new immutable `ActiveArea`, so a running search or experiment keeps its own
   snapshot. The same rule serves Route Search and Experiments.
 - **Experiment pairs.** Candidate nodes are the largest connected component of the active subgraph (ties
-  go to the component with the smallest node id), sorted by id. The available pair count is
-  `n * (n - 1) / 2`. Pairs are drawn with `random.Random(seed)` by rejection sampling, without
-  repeating unordered pairs (FR-31, FR-35).
+  go to the component with the smallest node id), sorted by id. A pair is eligible only if its
+  straight-line distance is at least `0.25 ×` the diagonal of the candidates' bounding box, so the
+  threshold scales with the visible area. The available count is the number of such pairs (counted
+  with NumPy, stopping at the largest Point Pairs option). Pairs are drawn with `random.Random(seed)`
+  by rejection sampling, skipping close and repeated unordered pairs (FR-31, FR-35).
 - **Map clicks.** The first click selects Start and the second selects End. A click when both are set
   starts a new selection: it sets a new Start and clears End and the result. A click selects the nearest
   node of the active area. End equal to Start is rejected with a footer message. A mouse drag is never

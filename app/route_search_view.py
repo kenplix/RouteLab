@@ -38,7 +38,7 @@ class RouteSearchView(TabLayout):
         self._last_dir = str(DEFAULT_MAP_DIR) if DEFAULT_MAP_DIR.is_dir() else ""
         icon = self.style().standardIcon
 
-        map_section = SidebarSection("Map")
+        map_section = SidebarSection("Map File")
         self.file_label = QLabel(objectName="fileName")
         self.open_button = QPushButton(icon(QStyle.StandardPixmap.SP_DirOpenIcon), "Open File…")
         self.open_button.clicked.connect(self._choose_file)
