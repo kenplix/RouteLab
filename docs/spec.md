@@ -1,6 +1,6 @@
 # RouteLab — Requirements Specification
 
-**Version:** 1.7  
+**Version:** 1.8  
 **Status:** Requirements approval prior to development  
 **Application type:** Local desktop application  
 **Implementation language:** Python 3
@@ -273,6 +273,8 @@ The CSV file starts with metadata lines in the form `# key: value`, followed by 
 Metadata includes: application name, map file name and SHA-256 checksum, coordinate reference system, active area boundaries (projected and longitude/latitude), number of nodes and edges in the active subgraph, Point Pairs, Repeats, Random Seed, planned and executed number of runs, start and finish timestamps, whether the active area was still current at export time, length comparison tolerance, and the data attribution `Map data © OpenStreetMap contributors (ODbL)`. Metadata is always taken from the snapshot captured at the start of the series (FR-32).
 
 Run columns: `repeat`, `pair_index`, `algorithm`, `start_node`, `end_node`, `found`, `route_length_m`, `visited_nodes`, `explored_edges`, `execution_time_ns`, `execution_time_ms`.
+
+The file is UTF-8 with `\n` line endings. `repeat` and `pair_index` are 1-based; `algorithm` is `Dijkstra` or `A*`; `found` and `area_is_current_at_export` are `yes` or `no`; `route_length_m` is empty when no route was found; lengths and times are written at full precision.
 
 ## 6. Algorithm Requirements
 

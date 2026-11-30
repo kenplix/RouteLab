@@ -37,6 +37,7 @@ UI (task 11) and charts (task 12).
 | `tests/test_runner.py`        | create |
 | `tests/test_metrics.py`       | create |
 | `tests/test_csv_export.py`    | create |
+| `docs/spec.md`                | modify (version 1.8: CSV value format in 5.7) |
 
 ## Implementation notes
 
@@ -203,6 +204,21 @@ def write_csv(path: Path, result: ExperimentResult, area_is_current: bool) -> No
   route_length_m, visited_nodes, explored_edges, execution_time_ns, execution_time_ms`.
 - The metadata always comes from the snapshot of the result, never from the current area (FR-32,
   AC-26).
+- Value format (spec 5.7, version 1.8): UTF-8 with `\n` line endings for both metadata and rows
+  (`csv.writer(..., lineterminator="\n")`); `found` and `area_is_current_at_export` are `yes`/`no`;
+  `route_length_m` is empty when no route was found; lengths and times are written at full precision;
+  projected bounds with 3 decimals, lon/lat bounds with 7 decimals; timestamps in ISO 8601 with seconds.
+- `metadata(result, area_is_current) -> list[tuple[str, str]]` is public so that the Experiments tab
+  can reuse it if needed; `write_csv` only serializes it.
+
+### Implementation details added during the task
+
+- `ALGORITHMS = (Algorithm.DIJKSTRA, Algorithm.ASTAR)` in `runner.py` defines the run order and is
+  reused by `metrics.py`.
+- `NotEnoughPairsError(requested, available)` keeps both numbers as attributes, so the UI can show
+  them (FR-35) without parsing the message.
+- `ExperimentResult.records` is excluded from `repr` (up to 4000 records).
+- Performance on `data/map.osm` (280 nodes): 500 runs ≈ 0.03 s, 4000 runs ≈ 0.2 s.
 
 ## Tests and verification
 
@@ -245,6 +261,7 @@ feat(experiments): add experiment engine with statistics and CSV export
 - frozen snapshot of map, area and settings for each series
 - per-pair and per-algorithm mean/median statistics with length tolerance
 - CSV export with metadata header and raw per-run rows
+- docs: spec 1.8 defines the CSV value format
 ```
 
 ## MR title
@@ -267,6 +284,10 @@ statistics and CSV export.
   counts, route length consistency within tolerance
 - `experiments/csv_export.py`: `# key: value` metadata (file, SHA-256, bounds, sizes, settings,
   planned and executed runs) followed by raw per-run rows
+- `docs/spec.md` 1.8: CSV value format (`yes`/`no`, empty length for missing routes, `\n` endings)
+
+No Qt imports in `experiments/`. On `data/map.osm`, 500 runs take about 0.03 s and 4000 runs about
+0.2 s; Dijkstra and A* route lengths match for every pair.
 
 ## How to test
 `pytest tests/test_pairs.py tests/test_runner.py tests/test_metrics.py tests/test_csv_export.py`
