@@ -23,6 +23,7 @@ from app.route_search_model import RouteSearchModel, RsState
 from app.state import AppState
 from app.widgets import SidebarSection, TabLayout
 from app.workers import start_task
+from core.algorithms import Algorithm, SearchResult, run_search
 from core.map_processor import MapData, load_map
 from core.viewport import ActiveArea
 
@@ -53,6 +54,7 @@ class RouteSearchView(TabLayout):
             self.algorithm_group.addButton(radio)
             radios.addWidget(radio)
         radios.addStretch(1)
+        self.astar_radio.toggled.connect(self._algorithm_toggled)
         algorithm_section.content.addLayout(radios)
 
         points = SidebarSection()
@@ -66,6 +68,7 @@ class RouteSearchView(TabLayout):
             icon(QStyle.StandardPixmap.SP_MediaPlay), "Find Route", objectName="primaryButton"
         )
         self.clear_button = QPushButton(icon(QStyle.StandardPixmap.SP_BrowserReload), "Clear")
+        self.find_button.clicked.connect(self._find_route)
         self.clear_button.clicked.connect(self._clear)
         actions.content.addWidget(self.find_button)
         actions.content.addWidget(self.clear_button)
@@ -94,7 +97,36 @@ class RouteSearchView(TabLayout):
         self.map_view.map_clicked.connect(self._map_clicked)
         state.map_changed.connect(self._map_changed)
         state.area_changed.connect(self._area_changed)
+        state.busy_changed.connect(self._busy_changed)
 
+        self._render()
+
+    def _algorithm_toggled(self, astar_checked: bool) -> None:
+        self.model.set_algorithm(Algorithm.ASTAR if astar_checked else Algorithm.DIJKSTRA)
+        self._render()
+
+    def _busy_changed(self) -> None:
+        self.model.set_experiment_running(self.state.experiment_running)
+        self._render()
+
+    def _find_route(self) -> None:
+        area, start, end, algorithm = self.model.start_search()
+        self.state.set_search_running(True)
+        self._render()
+        start_task(
+            lambda report: run_search(area.graph, start, end, algorithm),
+            self._search_succeeded,
+            self._search_failed,
+        )
+
+    def _search_succeeded(self, result: SearchResult) -> None:
+        self.model.search_succeeded(result)
+        self.state.set_search_running(False)
+        self._render()
+
+    def _search_failed(self, message: str) -> None:
+        self.model.search_failed(message)
+        self.state.set_search_running(False)
         self._render()
 
     def _map_changed(self, map_data: MapData | None) -> None:
@@ -159,8 +191,11 @@ class RouteSearchView(TabLayout):
         self.open_button.setEnabled(model.open_enabled)
         self.find_button.setEnabled(model.find_enabled)
         self.clear_button.setEnabled(model.clear_enabled)
-        self.map_view.set_navigation_enabled(not loading)
+        for radio in (self.dijkstra_radio, self.astar_radio):
+            radio.setEnabled(not model.busy)
+        self.map_view.set_navigation_enabled(not model.busy)
         self._render_points()
+        self._render_result()
         footer = model.footer
         self.footer.set_status(footer.status, footer.kind)
         self.footer.set_metrics(list(footer.metrics))
@@ -174,6 +209,18 @@ class RouteSearchView(TabLayout):
             hint.setToolTip(f"OSM node {node}" if selected else "")
             xy.append(graph.xy(node) if selected else None)
         self.map_view.set_markers(*xy)
+
+    def _render_result(self) -> None:
+        result = self.model.result
+        if result is None:
+            self.map_view.clear_search()
+            return
+        # The result is cleared on any area change, so the current area is the searched snapshot.
+        graph = self.model.area.graph
+        self.map_view.show_search(
+            [graph.xy(node) for node in result.visited],
+            [graph.edge(edge_id) for edge_id in result.path_edges],
+        )
 
 
 def _point_row(dot_name: str, text: str) -> tuple[QHBoxLayout, QLabel]:
